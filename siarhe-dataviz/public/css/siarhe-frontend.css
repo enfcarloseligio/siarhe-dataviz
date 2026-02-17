@@ -1,0 +1,1418 @@
+/* =========================================
+   1. VARIABLES & RESET (Fallback)
+   ========================================= */
+:root {
+    /* Estos valores son sobreescritos por PHP si hay configuración guardada */
+
+    /* Mapa */
+    --s-map-null: #d9d9d9;
+
+    /* Tabla - Fondos */
+    --s-th-bg: #F8FAFC;
+    --s-tr-odd: #ffffff;
+    --s-tr-even: #f9f9f9;
+    --s-total-bg: #e8f4fd;
+
+    /* Tabla - Textos */
+    --s-th-text: #0F172A;
+    --s-tr-odd-txt: #475569;
+    --s-tr-even-txt: #475569;
+    --s-total-txt: #0F172A;
+
+    /* Bordes */
+    --s-border: 1px solid #ddd;
+}
+
+/* =========================================
+   2. ESTRUCTURA DE PÁGINA (Layout)
+   ========================================= */
+/* Contenedor: centrado y con un máximo de 1140 px (o el ancho que le deje el tema, si es menor) */
+.siarhe-viz-wrapper {
+    margin: 20px auto;
+    position: relative;
+    width: 100%;
+    max-width: var(--s-container, 1140px);
+    box-sizing: border-box;
+}
+
+/* Canvas: ancho completo de la ventana, fuera del contenedor del tema, con margen de seguridad lateral en porcentaje */
+.siarhe-viz-wrapper.siarhe-layout-canvas {
+    width: var(--siarhe-vw, 100vw);
+    max-width: none;
+    margin-left: calc(50% - var(--siarhe-vw, 100vw) / 2);
+    margin-right: calc(50% - var(--siarhe-vw, 100vw) / 2);
+    padding-left: var(--s-canvas-margin, 2.5%);
+    padding-right: var(--s-canvas-margin, 2.5%);
+}
+
+.siarhe-header {
+    margin-bottom: 25px;
+    border-bottom: 1px solid #eee;
+    padding-bottom: 15px;
+}
+
+.siarhe-title {
+    color: #0A66C2;
+    margin: 0 0 10px 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.siarhe-meta {
+    margin: 0;
+}
+
+.siarhe-section-map,
+.siarhe-section-table {
+    background: #fff;
+    padding: 20px;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    margin-bottom: 30px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    position: relative;
+}
+
+/* =========================================
+   3. MAPA INTERACTIVO (Contenedor Base)
+   ========================================= */
+
+.siarhe-map-container {
+    position: relative;
+    width: 100%;
+    padding-bottom: 56.25%;
+    height: 0;
+    background-color: #F8FAFC;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+/* Solo el lienzo del mapa (hijo directo) llena el contenedor: en pantalla completa los controles
+   se mueven dentro del contenedor y sus iconos svg no deben heredar esta regla */
+.siarhe-map-container > svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+}
+
+/* Estados / Polígonos */
+path.siarhe-feature {
+    fill: var(--s-map-null);
+    stroke: #ffffff;
+    transition: fill 0.4s ease, stroke 0.2s ease;
+    cursor: pointer;
+    vector-effect: non-scaling-stroke;
+}
+
+path.siarhe-feature:hover {
+    stroke: #0F172A;
+    filter: brightness(0.95);
+    z-index: 10;
+}
+
+.siarhe-map-footer {
+    margin-top: 10px;
+    font-size: 12px;
+    text-align: center;
+}
+
+/* =========================================
+   4. TOOLTIP (Versión Adaptada a Identidad)
+   ========================================= */
+.siarhe-tooltip {
+    position: absolute;
+    padding: 10px 14px;
+    background: #0F172A;
+    color: #F8FAFC;
+    border-radius: 6px;
+    pointer-events: none;
+    z-index: 10000;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    display: none;
+    max-width: 320px;   /* como el tooltip de RHEMX (.geo-tip) */
+    font-family: 'Roboto', sans-serif;
+    font-size: 13px;
+    line-height: 1.4;
+    white-space: normal;
+}
+
+.siarhe-tooltip strong {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    color: #06B6D4;
+}
+
+/* Panel de marcadores encimados: como el tooltip, pero recibe toques (flechas, lista numerada) */
+.siarhe-stack-card {
+    position: absolute;
+    display: none;
+    z-index: 10001;
+    box-sizing: border-box;
+    min-width: 200px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: #0F172A;
+    color: #F8FAFC;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    overflow-y: auto;
+    font-family: 'Roboto', sans-serif;
+    font-size: 13px;
+    line-height: 1.4;
+    touch-action: pan-y;
+}
+.siarhe-stack-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+.siarhe-stack-count {
+    flex: 1;
+    text-align: center;
+    font-weight: 700;
+    font-size: 12px;
+    color: #06B6D4;
+}
+.siarhe-stack-card button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    border: 0;
+    -webkit-tap-highlight-color: transparent;
+}
+.siarhe-stack-btn {
+    min-width: 36px;
+    height: 32px;
+    border-radius: 4px;
+    background: rgba(255,255,255,0.12);
+    font-size: 12px;
+}
+.siarhe-stack-btn:hover,
+.siarhe-stack-btn:focus-visible { background: rgba(255,255,255,0.24); }
+.siarhe-stack-close { font-size: 18px; line-height: 1; }
+.siarhe-stack-measure {
+    display: block;
+    width: 100%;
+    margin-top: 8px;
+    padding: 7px 10px;
+    border-radius: 4px;
+    background: #06B6D4;
+    color: #0F172A;
+    font-weight: 700;
+    font-size: 12px;
+}
+.siarhe-stack-list {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 6px 0 0;
+    border-top: 1px dashed rgba(255,255,255,0.3);
+    max-height: 132px;
+    overflow-y: auto;
+}
+.siarhe-stack-list li { margin: 0; padding: 0; }
+.siarhe-stack-list button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 32px;
+    padding: 3px 6px;
+    border-radius: 4px;
+    background: transparent;
+    text-align: left;
+    font-size: 12px;
+}
+.siarhe-stack-list button:hover,
+.siarhe-stack-list button:focus-visible { background: rgba(255,255,255,0.12); }
+.siarhe-stack-list button.is-current { background: rgba(6,182,212,0.28); font-weight: 700; }
+.siarhe-stack-n { min-width: 16px; text-align: right; opacity: 0.8; }
+.siarhe-stack-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.6); }
+.siarhe-stack-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* =========================================
+   5. TABLA DE DATOS
+   ========================================= */
+.siarhe-table-container {
+    margin-top: 20px;
+    overflow-x: auto;
+    border-radius: 5px;
+    border: var(--s-border);
+}
+
+table.siarhe-data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'Roboto', sans-serif;
+    font-size: 14px;
+    min-width: 600px;
+}
+
+table.siarhe-data-table th {
+    background-color: var(--s-th-bg);
+    color: var(--s-th-text);
+    padding: 12px 10px;
+    text-align: left;
+    font-weight: 700;
+    font-family: 'IBM Plex Sans', sans-serif;
+    border-bottom: var(--s-border);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.2s ease;
+}
+
+table.siarhe-data-table th:hover {
+    filter: brightness(0.95);
+}
+
+table.siarhe-data-table td {
+    padding: 10px;
+    border-bottom: var(--s-border);
+}
+
+table.siarhe-data-table tr:nth-child(odd) {
+    background-color: var(--s-tr-odd);
+    color: var(--s-tr-odd-txt);
+}
+table.siarhe-data-table tr:nth-child(odd) td { color: var(--s-tr-odd-txt); }
+
+table.siarhe-data-table tr:nth-child(even) {
+    background-color: var(--s-tr-even);
+    color: var(--s-tr-even-txt);
+}
+table.siarhe-data-table tr:nth-child(even) td { color: var(--s-tr-even-txt); }
+
+table.siarhe-data-table tr:not(.siarhe-row-total):hover td {
+    background-color: rgba(6, 182, 212, 0.05);
+    cursor: default;
+}
+
+table.siarhe-data-table tbody tr.siarhe-row-total,
+table.siarhe-data-table tbody tr.siarhe-row-total td {
+    background-color: var(--s-total-bg);
+    color: var(--s-total-txt);
+    font-weight: 700;
+    border-top: 2px solid #A5B4C3;
+}
+
+/* =========================================
+   6. LOADER / SPINNER
+   ========================================= */
+.siarhe-loading-overlay {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(248, 250, 252, 0.95);
+    padding: 20px 30px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 500;
+    color: #0F172A;
+    z-index: 100;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.spinner {
+    width: 30px;
+    height: 30px;
+    border: 4px solid #F8FAFC;
+    border-top: 4px solid #0A66C2;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* =========================================
+   7. BOTONES
+   ========================================= */
+/* Botones: un solo estilo para todo el frontend, configurable en Personalizar > Mapa y Colores
+   (variables --s-btn-*). No usan las clases .button del tema para que este no los recolore. */
+.siarhe-viz-wrapper .siarhe-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-radius: 4px;
+    font-weight: 600;
+    font-size: 13px;
+    line-height: 1.4;
+    cursor: pointer;
+    text-decoration: none;
+    text-shadow: none;
+    box-shadow: none;
+    background-color: var(--s-btn-bg, #0A66C2);
+    border: 1px solid var(--s-btn-border, #0A66C2);
+    color: var(--s-btn-text, #F8FAFC);
+    transition: background-color 0.2s, border-color 0.2s, color 0.2s, transform 0.1s;
+}
+.siarhe-viz-wrapper .siarhe-btn:hover,
+.siarhe-viz-wrapper .siarhe-btn:focus-visible {
+    background-color: var(--s-btn-hover-bg, #084C94);
+    border-color: var(--s-btn-hover-border, #084C94);
+    color: var(--s-btn-hover-text, #F8FAFC);
+}
+.siarhe-viz-wrapper .siarhe-btn:active {
+    background-color: var(--s-btn-active-bg, #063A73);
+    border-color: var(--s-btn-active-border, #063A73);
+    color: var(--s-btn-active-text, #F8FAFC);
+    transform: translateY(1px);
+}
+.siarhe-viz-wrapper .siarhe-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.siarhe-viz-wrapper .siarhe-btn svg,
+.siarhe-viz-wrapper .siarhe-btn .dashicons { color: inherit; }
+
+/* =========================================
+   8. FOOTER Y ENLACES LEGALES
+   ========================================= */
+.siarhe-footer {
+    font-family: 'Roboto', sans-serif;
+    font-size: 13px;
+    border-top: 1px solid #eee;
+    padding-top: 20px;
+    margin-top: 40px;
+}
+
+.siarhe-footer-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 20px;
+}
+
+.siarhe-ref-col strong {
+    color: #0A66C2;
+    display: block;
+    margin-bottom: 5px;
+    font-size: 14px;
+}
+
+.siarhe-disclaimer {
+    margin-top: 15px;
+    font-style: italic;
+}
+
+.siarhe-legal-disclaimer {
+    margin-top: 20px;
+    border-top: 1px dashed #ccc;
+    padding-top: 15px;
+    line-height: 1.5;
+}
+
+.siarhe-viz-wrapper .siarhe-legal-disclaimer a,
+.siarhe-viz-wrapper .siarhe-footer a {
+    font-family: inherit;
+    font-size: inherit;
+    color: #0A66C2;
+    text-decoration: underline;
+    font-weight: 400;
+    transition: color 0.2s ease;
+}
+
+.siarhe-viz-wrapper .siarhe-legal-disclaimer a:hover,
+.siarhe-viz-wrapper .siarhe-footer a:hover {
+    color: #063A73;
+}
+
+/* =========================================
+   9. RESPONSIVE QUERIES
+   ========================================= */
+@media (min-width: 768px) {
+    .siarhe-footer-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+@media (max-width: 767px) {
+    .siarhe-title { font-size: 20px; }
+}
+
+
+/* =========================================
+   10. CONTROLES (selectores, toast, panel) - antes inyectado desde siarhe-controls.js
+   Todo va bajo .siarhe-viz-wrapper: la especificidad resuelve la cascada sin forzar prioridad
+   ========================================= */
+.siarhe-viz-wrapper .siarhe-controls-layout {
+    position: relative; display: flex; flex-direction: column; gap: 15px; background: #F8FAFC; padding: 15px 20px; border: 1px solid #ddd; border-radius: 6px; margin-bottom: 20px;
+}
+.siarhe-viz-wrapper .siarhe-controls-row {
+    display: flex; gap: 20px; width: 100%; align-items: flex-end;
+}
+.siarhe-viz-wrapper .siarhe-control-group {
+    flex: 1 1 0%; min-width: 0; display: flex; flex-direction: column; gap: 5px;
+}
+.siarhe-viz-wrapper .siarhe-control-group > label {
+    font-family: 'Space Grotesk', sans-serif; font-weight: 500; font-size: 13px; color: #0A66C2; text-transform: uppercase; letter-spacing: 0.5px;
+}
+.siarhe-viz-wrapper .siarhe-custom-select,
+.siarhe-viz-wrapper .mc-field {
+    position: relative; width: 100%; font-family: 'Roboto', sans-serif;
+}
+.siarhe-viz-wrapper .siarhe-metric-select,
+.siarhe-viz-wrapper .siarhe-cs-trigger,
+.siarhe-viz-wrapper .mc-trigger {
+    background: #fff; border: 1px solid #cbd5e1; border-radius: 4px; padding: 0 12px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; color: #334155; height: 38px; box-sizing: border-box; font-size: 14px; transition: border-color 0.2s; overflow: hidden; width: 100%;
+}
+.siarhe-viz-wrapper .siarhe-cs-trigger > span,
+.siarhe-viz-wrapper .mc-trigger > span {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; text-align: left; line-height: 36px; padding-right: 10px; flex: 1;
+}
+.siarhe-viz-wrapper .siarhe-cs-trigger::after,
+.siarhe-viz-wrapper .mc-trigger::after {
+    content: "▼"; font-size: 10px; color: #94a3b8; flex-shrink: 0;
+}
+.siarhe-viz-wrapper .siarhe-metric-select:hover,
+.siarhe-viz-wrapper .siarhe-cs-trigger:hover,
+.siarhe-viz-wrapper .mc-trigger:hover {
+    border-color: #94a3b8;
+}
+.siarhe-viz-wrapper .siarhe-metric-select:focus {
+    outline: none; border-color: #06B6D4; box-shadow: 0 0 0 2px rgba(6,182,212,0.2);
+}
+.siarhe-viz-wrapper .siarhe-cs-menu,
+.siarhe-viz-wrapper .mc-menu {
+    position: absolute; top: 100%; left: 0; right: 0; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.15); margin-top: 5px; z-index: 9999; display: none; flex-direction: column; max-height: 350px; overflow: hidden;
+}
+.siarhe-viz-wrapper .siarhe-cs-menu.open,
+.siarhe-viz-wrapper .mc-menu.open {
+    display: flex;
+}
+.siarhe-viz-wrapper .siarhe-cs-search {
+    padding: 10px; border-bottom: 1px solid #e2e8f0; background: #f8fafc; z-index: 2; display: flex; gap: 8px;
+}
+.siarhe-viz-wrapper .siarhe-cs-search input {
+    flex: 1; width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box; font-size: 13px; outline: none; transition: all 0.2s;
+}
+.siarhe-viz-wrapper .siarhe-cs-search input:focus {
+    border-color: #0ea5e9; box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.2);
+}
+.siarhe-viz-wrapper .siarhe-cs-search button {
+    background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; border-radius: 4px; padding: 0 10px; cursor: pointer; font-size: 12px; font-weight: bold; display: none; white-space: nowrap; height: 33px; line-height: 31px;
+}
+.siarhe-viz-wrapper .siarhe-cs-options {
+    overflow-y: auto; padding: 4px 0;
+}
+.siarhe-viz-wrapper .siarhe-cs-option,
+.siarhe-viz-wrapper .mc-option {
+    padding: 8px 12px; cursor: pointer; color: #475569; font-size: 13px; display: flex; align-items: center; gap: 8px; transition: background 0.2s; line-height: 1.3;
+}
+.siarhe-viz-wrapper .siarhe-cs-option:hover,
+.siarhe-viz-wrapper .mc-option:hover {
+    background: #f1f5f9; color: #0f172a;
+}
+.siarhe-viz-wrapper .siarhe-cs-option.selected {
+    font-weight: bold; color: #0284c7; background: #f0f9ff; border-left: 3px solid #0284c7; padding-left: 9px;
+}
+.siarhe-viz-wrapper .is-placeholder span {
+    color: #94a3b8;
+}
+.siarhe-viz-wrapper .siarhe-smart-toast {
+    position: absolute; top: 20px; right: 20px; z-index: 10000;
+    background: #fff; border-left: 4px solid #0ea5e9; border-radius: 6px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.15); padding: 15px;
+    display: flex; flex-direction: column; gap: 10px;
+    font-family: 'Roboto', sans-serif; font-size: 13px;
+    width: 280px; max-width: calc(100% - 40px);
+    transform: translateY(15px); opacity: 0; visibility: hidden;
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+.siarhe-viz-wrapper .siarhe-smart-toast.show {
+    transform: translateY(0); opacity: 1; visibility: visible; pointer-events: auto;
+}
+.siarhe-viz-wrapper .siarhe-toast-header {
+    display: flex; justify-content: space-between; align-items: center; color: #0f172a; font-size: 14px;
+}
+.siarhe-viz-wrapper .siarhe-toast-close {
+    cursor: pointer; color: #94a3b8; border: none; background: none; font-size: 16px; line-height: 1; padding: 0; margin: 0;
+}
+.siarhe-viz-wrapper .siarhe-toast-close:hover {
+    color: #d63638;
+}
+.siarhe-viz-wrapper .siarhe-toast-btn {
+    background: #f0f9ff; color: #0284c7; border: 1px solid #bae6fd; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; text-align: center; transition: background 0.2s; align-self: flex-start;
+}
+.siarhe-viz-wrapper .siarhe-toast-btn:hover {
+    background: #e0f2fe;
+}
+/* 🌟 "X" CÍRCULO PERFECTO AZUL 🌟 */
+.siarhe-viz-wrapper .siarhe-close-controls-btn {
+    position: absolute;
+    top: -12px;
+    right: -12px;
+    background: #0A66C2;
+    border: 2px solid #ffffff;
+    color: #ffffff;
+    border-radius: 50%;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    transition: transform 0.1s;
+}
+.siarhe-viz-wrapper .siarhe-close-controls-btn:active {
+    transform: scale(0.9);
+}
+.siarhe-viz-wrapper .siarhe-controls-layout.is-fullscreen-mode .siarhe-close-controls-btn {
+    display: flex;
+}
+.siarhe-viz-wrapper .siarhe-controls-layout.is-hidden {
+    display: none;
+}
+@media (max-width: 767px) {
+    .siarhe-viz-wrapper .siarhe-controls-row {
+        flex-direction: column; gap: 12px;
+    }
+    .siarhe-viz-wrapper .siarhe-control-group {
+        width: 100%; flex: none;
+    }
+    .siarhe-viz-wrapper .siarhe-smart-toast {
+        top: auto; bottom: 20px; right: 10px; left: 10px; width: auto; max-width: none; transform: translateY(15px);
+    }
+    .siarhe-viz-wrapper .siarhe-smart-toast.show {
+        transform: translateY(0);
+    }
+    .siarhe-viz-wrapper .siarhe-controls-layout.is-fullscreen-mode .siarhe-controls-row {
+        gap: 6px;
+    }
+    /* 🌟 En móvil movemos la X al Centro Inferior para no chocar con el mapa 🌟 */
+    .siarhe-viz-wrapper .siarhe-close-controls-btn {
+        top: auto;
+        right: auto;
+        bottom: -15px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 32px;
+        height: 32px;
+        font-size: 14px;
+    }
+    .siarhe-viz-wrapper .siarhe-close-controls-btn:active {
+        transform: translateX(-50%) scale(0.9);
+    }
+}
+
+/* =========================================
+   11. MAPA: botones de zoom y pantalla completa - antes inyectado desde siarhe-map.js
+   ========================================= */
+.siarhe-viz-wrapper .siarhe-map-container {
+    position: relative; overflow: hidden;
+}
+/* Botones del mapa como los de RHEMX (.chart-zoom-controls / .btn-zoom): columna arriba a la derecha en todas las pantallas,
+   32 px, icono de 15 px en el color del texto; al pasar el cursor, borde e icono del color de marca; al pulsar, relleno de marca */
+.siarhe-viz-wrapper .siarhe-map-container .zoom-controles {
+    position: absolute; z-index: 1000; top: 12px; right: 12px; bottom: auto; left: auto;
+    display: flex; flex-direction: column; gap: 5px; user-select: none; transform: none;
+}
+.siarhe-viz-wrapper .siarhe-map-container .zoom-controles button,
+.siarhe-viz-wrapper .siarhe-map-container .zoom-controles button:focus {
+    width: 32px; height: 32px; min-height: 0; padding: 0; margin: 0; box-sizing: border-box; line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+    background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 6px;
+    cursor: pointer; color: #334155; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08); transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+.siarhe-viz-wrapper .siarhe-map-container .zoom-controles .siarhe-zoom-ico { width: 15px; height: 15px; margin: 0; background-color: currentColor; }
+.siarhe-viz-wrapper .siarhe-map-container .zoom-controles button:hover,
+.siarhe-viz-wrapper .siarhe-map-container .zoom-controles button:focus-visible {
+    background: #F8FAFC; border-color: var(--s-marca, #0A66C2); color: var(--s-marca, #0A66C2); box-shadow: 0 3px 8px rgba(15, 23, 42, 0.15);
+}
+.siarhe-viz-wrapper .siarhe-map-container .zoom-controles button:active,
+.siarhe-viz-wrapper .siarhe-map-container .zoom-controles button[aria-pressed="true"] {
+    background: var(--s-marca, #0A66C2); border-color: var(--s-marca, #0A66C2); color: var(--s-btn-text, #FFFFFF);
+}
+.siarhe-viz-wrapper .siarhe-map-container .zoom-controles button:disabled { opacity: 0.4; cursor: not-allowed; background: #FFFFFF; }
+/* Filtros: solo en pantalla completa con el panel cerrado (abre el panel) */
+.siarhe-viz-wrapper .siarhe-map-container .zoom-controles button.btn-show-controls { display: none; }
+.siarhe-viz-wrapper .siarhe-map-container.is-fullscreen.controls-are-hidden .zoom-controles button.btn-show-controls { display: flex; }
+@media (max-width: 767px) {
+    .siarhe-viz-wrapper .siarhe-map-container .zoom-controles { top: 10px; right: 10px; gap: 4px; }
+}
+/* ESTILOS FULLSCREEN GENERALES */
+.siarhe-viz-wrapper .siarhe-map-container.is-fullscreen {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    width: 100vw; height: 100vh;
+    padding-bottom: 0;
+    background: #e6f0f8;
+    z-index: 99999;
+    border: none; border-radius: 0;
+}
+.siarhe-viz-wrapper .siarhe-map-container.is-fullscreen > svg {
+    width: 100%; height: 100%; display: block;
+}
+
+
+/* =========================================
+   12. ACCESIBILIDAD: foco visible, texto solo para lector de pantalla y movimiento reducido
+   ========================================= */
+.siarhe-viz-wrapper .siarhe-sr-only {
+    position: absolute;
+    width: 1px; height: 1px;
+    margin: -1px; padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.siarhe-viz-wrapper path.siarhe-feature:focus {
+    outline: none;
+}
+.siarhe-viz-wrapper path.siarhe-feature:focus-visible {
+    stroke: #0A66C2;
+    stroke-width: 3px;
+}
+
+.siarhe-viz-wrapper .siarhe-cs-trigger:focus-visible,
+.siarhe-viz-wrapper .mc-trigger:focus-visible,
+.siarhe-viz-wrapper table.siarhe-data-table th:focus-visible,
+.siarhe-viz-wrapper .siarhe-btn:focus-visible {
+    outline: 2px solid #0A66C2;
+    outline-offset: 2px;
+}
+
+.siarhe-viz-wrapper .siarhe-cs-option:focus-visible,
+.siarhe-viz-wrapper .mc-option:focus-visible {
+    outline: none;
+    background: #e0f2fe;
+    color: #0f172a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .siarhe-viz-wrapper path.siarhe-feature,
+    .siarhe-viz-wrapper .siarhe-smart-toast,
+    .siarhe-viz-wrapper .zoom-controles button {
+        transition: none;
+    }
+}
+
+
+/* =========================================
+   13. BOTON "RESTABLECER" (junto al Estilo de Mapa)
+   Hereda colores y estados (hover/foco) de .siarhe-btn, igual que los
+   botones de Mapa PNG, Etiquetas y Copiar enlace; aqui solo se ajusta la altura al selector.
+   ========================================= */
+.siarhe-viz-wrapper .siarhe-control-group.siarhe-control-group--action {
+    flex: 0 0 auto;
+}
+
+.siarhe-viz-wrapper .siarhe-reset-btn {
+    height: 38px;
+    gap: 8px;
+    white-space: nowrap;
+}
+.siarhe-viz-wrapper .siarhe-reset-btn svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+}
+
+@media (max-width: 767px) {
+    .siarhe-viz-wrapper .siarhe-reset-btn {
+        width: 100%;
+    }
+}
+
+/* =========================================
+   14. CONTENEDOR Y PIE (antes en un <style> en linea repetido por cada shortcode)
+   ========================================= */
+.siarhe-viz-wrapper {
+    box-sizing: border-box; position: relative; z-index: 1;
+}
+.siarhe-viz-wrapper * { box-sizing: inherit; }
+.siarhe-break-text { overflow-wrap: break-word; word-wrap: break-word; word-break: break-word; hyphens: auto; }
+.siarhe-viz-wrapper .siarhe-legal-disclaimer a,
+.siarhe-viz-wrapper .siarhe-legal-disclaimer a:link,
+.siarhe-viz-wrapper .siarhe-legal-disclaimer a:visited,
+.siarhe-viz-wrapper .siarhe-legal-disclaimer a:hover,
+.siarhe-viz-wrapper .siarhe-legal-disclaimer a:active,
+.siarhe-viz-wrapper .siarhe-legal-disclaimer a:focus {
+    font-size: 1em;
+    font-family: inherit;
+    font-weight: normal;
+    line-height: inherit;
+    letter-spacing: normal;
+    transform: none;
+    display: inline;
+    margin: 0;
+    padding: 0;
+    transition: none;
+    text-decoration: underline;
+}
+
+/* REGLAS USABILIDAD PARA LAS COLUMNAS DEL FOOTER */
+.siarhe-viz-wrapper .siarhe-footer-grid {
+    display: grid;
+    gap: 20px;
+    grid-template-columns: 1fr; /* Móvil (<= 767px): Todo en 1 columna */
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+    /* Tablet (768px - 1023px): 2 Columnas. El tercer elemento queda en su propia celda abajo a la izq. */
+    .siarhe-viz-wrapper .siarhe-footer-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+@media (min-width: 1024px) {
+    /* PC Desktop (>= 1024px): 3 Columnas simétricas */
+    .siarhe-viz-wrapper .siarhe-footer-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+/* =========================================
+   15. MEDICION DE DISTANCIAS (boton del mapa y panel de resultados)
+   ========================================= */
+/* El CSS del mapa fija position:absolute a todo svg dentro del contenedor (para el lienzo del mapa);
+   el icono del boton debe quedar en el flujo normal del boton */
+.siarhe-viz-wrapper .siarhe-map-container .zoom-controles button svg {
+    position: static;
+    top: auto;
+    left: auto;
+    display: block;
+    width: 18px;
+    height: 18px;
+}
+
+.siarhe-viz-wrapper .siarhe-map-container .zoom-controles button.is-active,
+.siarhe-viz-wrapper .siarhe-map-container .zoom-controles button.is-active:hover {
+    background: var(--s-marca, #0A66C2);
+    color: var(--s-btn-text, #ffffff);
+    border-color: var(--s-marca, #0A66C2);
+}
+
+.siarhe-viz-wrapper .siarhe-map-container.is-measuring path.siarhe-marker {
+    cursor: crosshair;
+}
+
+.siarhe-viz-wrapper .siarhe-measure-panel {
+    position: absolute;
+    bottom: var(--siarhe-edge, 14px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1100;
+    width: max-content;
+    max-width: min(480px, calc(100% - 2 * var(--siarhe-edge, 14px)));
+    padding: 8px 12px;
+    background: rgba(255, 255, 255, 0.97);
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+    font-family: 'Roboto', sans-serif;
+    font-size: 13px;
+    line-height: 1.35;
+    color: #0F172A;
+}
+.siarhe-viz-wrapper .siarhe-measure-panel[hidden] {
+    display: none;
+}
+
+.siarhe-viz-wrapper .siarhe-measure-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+}
+.siarhe-viz-wrapper .siarhe-measure-title {
+    color: #0A66C2;
+}
+.siarhe-viz-wrapper .siarhe-measure-total {
+    font-weight: 700;
+}
+.siarhe-viz-wrapper .siarhe-measure-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-left: auto;
+}
+.siarhe-viz-wrapper .siarhe-measure-panel button {
+    padding: 3px 8px;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    color: #334155;
+    font-size: 12px;
+    line-height: 1.3;
+    cursor: pointer;
+}
+.siarhe-viz-wrapper .siarhe-measure-panel button:hover:not(:disabled) {
+    background: #e2e8f0;
+    border-color: #94a3b8;
+}
+.siarhe-viz-wrapper .siarhe-measure-panel button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+.siarhe-viz-wrapper .siarhe-measure-panel button:focus-visible,
+.siarhe-viz-wrapper .siarhe-measure-panel summary:focus-visible {
+    outline: 2px solid #0A66C2;
+    outline-offset: 2px;
+}
+
+.siarhe-viz-wrapper .siarhe-measure-modes {
+    display: flex;
+    margin-top: 8px;
+}
+.siarhe-viz-wrapper .siarhe-measure-panel .siarhe-measure-modes button {
+    flex: 1 1 0;
+    border-radius: 0;
+    white-space: nowrap;
+}
+.siarhe-viz-wrapper .siarhe-measure-panel .siarhe-measure-modes button:first-child {
+    border-radius: 4px 0 0 4px;
+}
+.siarhe-viz-wrapper .siarhe-measure-panel .siarhe-measure-modes button:last-child {
+    border-radius: 0 4px 4px 0;
+    border-left-width: 0;
+}
+.siarhe-viz-wrapper .siarhe-measure-panel .siarhe-measure-modes button[aria-pressed="true"],
+.siarhe-viz-wrapper .siarhe-measure-panel .siarhe-measure-modes button[aria-pressed="true"]:hover:not(:disabled) {
+    background: #0A66C2;
+    border-color: #0A66C2;
+    color: #ffffff;
+}
+
+.siarhe-viz-wrapper .siarhe-measure-hint {
+    margin: 6px 0 0;
+    color: #475569;
+    font-size: 12px;
+}
+.siarhe-viz-wrapper .siarhe-measure-details {
+    margin-top: 6px;
+}
+.siarhe-viz-wrapper .siarhe-measure-details summary {
+    cursor: pointer;
+    font-size: 12px;
+    color: #0A66C2;
+}
+.siarhe-viz-wrapper .siarhe-measure-list {
+    list-style: none;
+    max-height: 150px;
+    margin: 6px 0 0;
+    padding: 0;
+    overflow-y: auto;
+    font-size: 12px;
+}
+.siarhe-viz-wrapper .siarhe-measure-list li {
+    margin: 0;
+    padding: 1px 0;
+}
+.siarhe-viz-wrapper .siarhe-measure-list .siarhe-measure-center {
+    color: #0A66C2;
+    font-weight: 700;
+}
+.siarhe-viz-wrapper .siarhe-measure-list .siarhe-measure-seg {
+    padding-left: 14px;
+    color: #0A66C2;
+    font-weight: 700;
+}
+
+@media (max-width: 767px) {
+    .siarhe-viz-wrapper .siarhe-measure-panel {
+        top: 6px;
+        bottom: auto;
+        left: 6px;
+        right: 6px;
+        transform: none;
+        width: auto;
+        max-width: none;
+        padding: 6px 8px;
+    }
+}
+
+
+/* =========================================
+   TABLA PLEGABLE (cuando se muestran mapa y tabla juntos)
+   Cerrada por defecto: las tablas grandes no empujan las referencias.
+   ========================================= */
+.siarhe-table-details > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.siarhe-table-details > summary::-webkit-details-marker { display: none; }
+.siarhe-table-details > summary h2 { margin: 0; flex: 1 1 320px; }
+.siarhe-table-toggle {
+    display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto;
+    padding: 8px 16px; border-radius: 4px; font-weight: 600; font-size: 13px; line-height: 1.4;
+    background-color: var(--s-btn-bg, #0A66C2);
+    border: 1px solid var(--s-btn-border, #0A66C2);
+    color: var(--s-btn-text, #F8FAFC);
+    transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+.siarhe-table-toggle::before { content: "Mostrar tabla \25BE"; }
+.siarhe-table-details[open] .siarhe-table-toggle::before { content: "Ocultar tabla \25B4"; }
+.siarhe-table-details > summary:hover .siarhe-table-toggle,
+.siarhe-table-details > summary:focus-visible .siarhe-table-toggle {
+    background-color: var(--s-btn-hover-bg, #084C94);
+    border-color: var(--s-btn-hover-border, #084C94);
+    color: var(--s-btn-hover-text, #F8FAFC);
+}
+.siarhe-table-details > summary:active .siarhe-table-toggle {
+    background-color: var(--s-btn-active-bg, #063A73);
+    border-color: var(--s-btn-active-border, #063A73);
+    color: var(--s-btn-active-text, #F8FAFC);
+}
+.siarhe-table-details > summary:focus-visible { outline: 2px solid #0A66C2; outline-offset: 4px; border-radius: 6px; }
+.siarhe-table-body { margin-top: 16px; }
+
+
+/* =========================================
+   PERSONALIZAR COLORES DEL MAPA (solo en el navegador del visitante)
+   ========================================= */
+.siarhe-viz-wrapper .siarhe-palette-btn { height: 38px; white-space: nowrap; }
+.siarhe-viz-wrapper .siarhe-palette-btn svg { flex: none; width: 16px; height: 16px; }
+/* Con colores personalizados activos: un punto, sin cambiar el color del texto del boton */
+.siarhe-viz-wrapper .siarhe-palette-btn.is-modified::after {
+    content: ""; width: 8px; height: 8px; border-radius: 50%; background: #facc15; box-shadow: 0 0 0 1px rgba(0,0,0,.25);
+}
+.siarhe-viz-wrapper .siarhe-palette-panel {
+    background: #fff; border: 1px solid #c3d4e6; border-radius: 6px; padding: 12px 16px;
+    display: flex; flex-direction: column; gap: 10px;
+}
+.siarhe-viz-wrapper .siarhe-palette-panel[hidden] { display: none; }
+.siarhe-viz-wrapper .siarhe-palette-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.siarhe-viz-wrapper .siarhe-palette-head strong { color: #0F172A; font-size: 14px; }
+.siarhe-viz-wrapper .siarhe-palette-head span { color: #64748b; font-size: 12px; }
+.siarhe-viz-wrapper .siarhe-palette-groups { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px 24px; }
+.siarhe-viz-wrapper .siarhe-palette-group {
+    flex: 0 1 auto; margin: 0; padding: 0; border: 0; min-width: 0;
+    display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px;
+}
+.siarhe-viz-wrapper .siarhe-palette-group[hidden] { display: none; }
+.siarhe-viz-wrapper .siarhe-palette-group legend {
+    float: left; width: 100%; padding: 0; margin: 0 0 6px; font-size: 12px; font-weight: 600; color: #0A66C2;
+}
+.siarhe-viz-wrapper .siarhe-palette-group[data-style="especiales"] { padding-left: 24px; border-left: 1px solid #e2e8f0; }
+.siarhe-viz-wrapper .siarhe-palette-item { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #475569; cursor: pointer; }
+.siarhe-viz-wrapper .siarhe-palette-item input[type="color"] { width: 34px; height: 28px; padding: 0; border: 1px solid #cbd5e1; border-radius: 4px; background: #fff; cursor: pointer; }
+.siarhe-viz-wrapper .siarhe-palette-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 767px) {
+    .siarhe-viz-wrapper .siarhe-palette-btn { width: 100%; }
+    .siarhe-viz-wrapper .siarhe-palette-group[data-style="especiales"] { padding-left: 0; border-left: 0; }
+    .siarhe-viz-wrapper .siarhe-palette-actions { justify-content: stretch; }
+    .siarhe-viz-wrapper .siarhe-palette-actions .siarhe-btn { flex: 1 1 auto; }
+}
+
+
+/* Con miles de marcadores se prioriza la velocidad de dibujo sobre el suavizado de bordes */
+.siarhe-viz-wrapper .siarhe-markers-dense path.siarhe-marker { shape-rendering: optimizeSpeed; }
+
+
+/* Capa superior (leyendas y medicion) y canvas de marcadores: encima del SVG, sin capturar el puntero */
+.siarhe-viz-wrapper .siarhe-map-container .siarhe-overlay-svg,
+.siarhe-viz-wrapper .siarhe-map-container .siarhe-canvas-markers {
+    position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none;
+}
+.siarhe-viz-wrapper .siarhe-map-container .siarhe-overlay-svg { background: transparent; }
+
+/* Indicadores opcionales cuya columna no trae la base cargada */
+.siarhe-viz-wrapper .siarhe-cs-option[hidden] { display: none; }
+
+/* Icono de linea antes del titulo de cada control (se pinta con el color del texto) */
+.siarhe-viz-wrapper .siarhe-ctl-icon {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-right: 5px;
+    vertical-align: -2px;
+    background-color: currentColor;
+    -webkit-mask: var(--ico) center / contain no-repeat;
+    mask: var(--ico) center / contain no-repeat;
+}
+
+/* Conmutador de dos opciones (Plazas / Recursos humanos, Tasa / Frecuencia).
+   Cada estado declara fondo y texto juntos: el tema del sitio suele dar a button:hover y button:focus
+   un texto blanco, y si aquí solo se fijara el fondo el rótulo quedaría ilegible sobre el fondo claro. */
+.siarhe-viz-wrapper .siarhe-conm {
+    display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; box-sizing: border-box;
+    border: 1px solid #cbd5e1; border-radius: 999px; background: #fff;
+}
+.siarhe-viz-wrapper .siarhe-conm-op,
+.siarhe-viz-wrapper .siarhe-conm-op:hover,
+.siarhe-viz-wrapper .siarhe-conm-op:focus {
+    border: 0; background: transparent; padding: 0; margin: 0; box-shadow: none; font: inherit; font-size: 13.5px; font-weight: 600;
+    color: #57595C; white-space: nowrap; cursor: pointer; text-transform: none; letter-spacing: 0;
+}
+.siarhe-viz-wrapper .siarhe-conm-op.is-active,
+.siarhe-viz-wrapper .siarhe-conm-op.is-active:hover,
+.siarhe-viz-wrapper .siarhe-conm-op.is-active:focus { color: var(--s-btn-bg, #0A66C2); }
+.siarhe-viz-wrapper .siarhe-conm-op:disabled,
+.siarhe-viz-wrapper .siarhe-conm-op:disabled:hover { color: #94a3b8; cursor: not-allowed; }
+.siarhe-viz-wrapper .siarhe-conm-pista,
+.siarhe-viz-wrapper .siarhe-conm-pista:hover,
+.siarhe-viz-wrapper .siarhe-conm-pista:focus {
+    position: relative; flex: none; width: 38px; height: 20px; padding: 0; margin: 0; border: 0; border-radius: 999px;
+    background: #98989A; cursor: pointer; box-shadow: none;
+}
+.siarhe-viz-wrapper .siarhe-conm-pista[aria-checked="true"],
+.siarhe-viz-wrapper .siarhe-conm-pista[aria-checked="true"]:hover,
+.siarhe-viz-wrapper .siarhe-conm-pista[aria-checked="true"]:focus { background: var(--s-btn-bg, #0A66C2); }
+.siarhe-viz-wrapper .siarhe-conm-pista:disabled,
+.siarhe-viz-wrapper .siarhe-conm-pista:disabled:hover { opacity: 0.5; cursor: not-allowed; }
+.siarhe-viz-wrapper .siarhe-conm-pista:focus-visible,
+.siarhe-viz-wrapper .siarhe-conm-op:focus-visible { outline: 2px solid #06B6D4; outline-offset: 2px; }
+.siarhe-viz-wrapper .siarhe-conm-perilla {
+    position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.15s;
+}
+.siarhe-viz-wrapper .siarhe-conm-pista[aria-checked="true"] .siarhe-conm-perilla { transform: translateX(18px); }
+@media (prefers-reduced-motion: reduce) { .siarhe-viz-wrapper .siarhe-conm-perilla { transition: none; } }
+@media (max-width: 767px) {
+    .siarhe-viz-wrapper .siarhe-conm { width: 100%; justify-content: space-between; }
+}
+.siarhe-viz-wrapper .siarhe-metric-select:disabled { background: #f8fafc; color: #64748b; cursor: default; }
+
+/* =========================================
+   ESQUELETO DE CARGA
+   Mientras llegan los datos, el mapa, los controles y la tabla muestran bloques grises con un brillo que se desplaza.
+   El contenedor recibe la clase siarhe-cargado cuando termina (o falla) la primera carga.
+   ========================================= */
+@keyframes siarhe-brillo {
+    0% { background-position: 100% 0; }
+    100% { background-position: -100% 0; }
+}
+.siarhe-viz-wrapper:not(.siarhe-cargado) .siarhe-map-container,
+.siarhe-viz-wrapper .siarhe-controls-placeholder:empty,
+.siarhe-viz-wrapper .siarhe-table-controls-placeholder:empty,
+.siarhe-viz-wrapper .siarhe-esqueleto-fila {
+    background-color: #e9edf2;
+    background-image: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.65) 50%, rgba(255, 255, 255, 0) 100%);
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    animation: siarhe-brillo 1.4s ease-in-out infinite;
+}
+/* El recuadro con el indicador giratorio no se muestra durante la primera carga: lo sustituye el esqueleto */
+.siarhe-viz-wrapper:not(.siarhe-cargado) .siarhe-loading-overlay { display: none; }
+/* El esqueleto del panel mide lo mismo que el panel armado (cinco filas con título), así la página no se recorre al
+   aparecer los controles: 690 px en móvil, 468 px en tableta y 320 px en PC */
+.siarhe-viz-wrapper .siarhe-controls-placeholder:empty { min-height: 690px; border-radius: 6px; }
+@media (min-width: 768px) { .siarhe-viz-wrapper .siarhe-controls-placeholder:empty { min-height: 468px; } }
+@media (min-width: 1024px) { .siarhe-viz-wrapper .siarhe-controls-placeholder:empty { min-height: 320px; } }
+/* Las tarjetas de cifras del encabezado (app.cifras) se escriben al cargar los datos: su espacio queda reservado con el
+   alto final (dos renglones de dos tarjetas en móvil y tableta, uno de cuatro en PC) */
+.siarhe-viz-wrapper .siarhe-kpis { min-height: 258px; }
+@media (min-width: 1024px) { .siarhe-viz-wrapper .siarhe-kpis { min-height: 124px; } }
+.siarhe-viz-wrapper .siarhe-table-controls-placeholder:empty { min-height: 48px; border-radius: 6px; }
+.siarhe-viz-wrapper .siarhe-esqueleto-tabla { display: grid; gap: 8px; padding: 4px 0; }
+.siarhe-viz-wrapper .siarhe-esqueleto-fila { height: 34px; border-radius: 4px; }
+.siarhe-viz-wrapper .siarhe-esqueleto-fila:first-of-type { height: 42px; }
+@media (prefers-reduced-motion: reduce) {
+    .siarhe-viz-wrapper:not(.siarhe-cargado) .siarhe-map-container,
+    .siarhe-viz-wrapper .siarhe-controls-placeholder:empty,
+    .siarhe-viz-wrapper .siarhe-table-controls-placeholder:empty,
+    .siarhe-viz-wrapper .siarhe-esqueleto-fila { animation: none; }
+}
+
+/* Referencias del pie que solo se ven con sus marcadores activos */
+.siarhe-viz-wrapper .siarhe-ref-col[hidden] { display: none; }
+
+
+/* Buscador de lugares (fila «Buscar, tabla e imágenes»): la lista de resultados se abre bajo el campo */
+.siarhe-viz-wrapper .siarhe-control-group--buscar { position: relative; flex: 2 1 260px; }
+.siarhe-viz-wrapper .siarhe-buscar-entrada { cursor: text; justify-content: flex-start; }
+.siarhe-viz-wrapper .siarhe-resultados {
+    position: absolute; top: 100%; left: 0; right: 0; z-index: 30; margin: 2px 0 0; padding: 4px 0; list-style: none; max-height: 280px; overflow-y: auto;
+    background: #fff; border: 1px solid #cbd5e1; border-radius: 4px; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.15);
+}
+.siarhe-viz-wrapper .siarhe-resultados[hidden] { display: none; }
+.siarhe-viz-wrapper .siarhe-res-grupo { padding: 6px 12px 2px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #0A66C2; }
+.siarhe-viz-wrapper .siarhe-res-item { padding: 7px 12px; font-size: 14px; color: #334155; cursor: pointer; line-height: 1.3; }
+.siarhe-viz-wrapper .siarhe-res-item small { display: block; font-size: 12px; color: #64748b; }
+.siarhe-viz-wrapper .siarhe-res-item:hover,
+.siarhe-viz-wrapper .siarhe-res-item.activo { background: #e2e8f0; color: #0F172A; }
+.siarhe-viz-wrapper .siarhe-res-vacio { padding: 8px 12px; font-size: 13px; color: #64748b; }
+.siarhe-viz-wrapper .siarhe-btn .dashicons { vertical-align: middle; }
+
+/* Desplegables de marcadores (uno por grupo): atajos «Todos» / «Ninguno» bajo el filtro y estado sin archivos */
+.siarhe-viz-wrapper .mc-menu { min-width: 240px; }
+.siarhe-viz-wrapper .mc-acciones { display: flex; gap: 8px; padding: 6px 10px; border-bottom: 1px solid #e2e8f0; background: #fff; }
+.siarhe-viz-wrapper .mc-acciones button,
+.siarhe-viz-wrapper .mc-acciones button:hover,
+.siarhe-viz-wrapper .mc-acciones button:focus {
+    flex: 1; height: 30px; padding: 0 10px; margin: 0; border: 1px solid #cbd5e1; border-radius: 4px; background: #f8fafc; color: #334155;
+    font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; box-shadow: none; text-transform: none; letter-spacing: 0;
+}
+.siarhe-viz-wrapper .mc-acciones button:hover:not(:disabled) { background: #e2e8f0; color: #0F172A; }
+.siarhe-viz-wrapper .mc-acciones button:disabled { opacity: 0.5; cursor: progress; }
+.siarhe-viz-wrapper .mc-acciones button:focus-visible { outline: 2px solid #06B6D4; outline-offset: 1px; }
+.siarhe-viz-wrapper .mc-trigger.is-disabled { cursor: not-allowed; background: #f1f5f9; }
+.siarhe-viz-wrapper .mc-trigger.is-disabled::after { content: none; }
+
+/* Boton «Ver etiquetas» encendido: mismo color con borde interior, para distinguirlo del resto de la fila */
+.siarhe-viz-wrapper .siarhe-labels-btn.is-active,
+.siarhe-viz-wrapper .siarhe-labels-btn.is-active:hover,
+.siarhe-viz-wrapper .siarhe-labels-btn.is-active:focus {
+    background-color: var(--s-btn-hover-bg, #084C94); color: var(--s-btn-text, #F8FAFC); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
+}
+
+/* Marcadores de posición por tema: selección múltiple de instituciones y niveles (conteo a la derecha) */
+.siarhe-viz-wrapper label.mc-option { margin: 0; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.siarhe-viz-wrapper .mc-option .mc-n { margin-left: auto; padding-left: 10px; font-style: normal; font-size: 12px; color: #64748b; font-variant-numeric: tabular-nums; }
+.siarhe-viz-wrapper .mc-vacio { padding: 10px 12px; font-size: 13px; color: #64748b; }
+.siarhe-viz-wrapper .siarhe-control-group[hidden] { display: none; }
+
+
+/* =========================================
+   PANEL DE CONTROLES COMO EL DE RHEMX (geoespacial.css / graficos.css), con el color de marca del sitio
+   - Cada fila lleva su título a la izquierda y los controles en línea; las filas se separan con una línea punteada.
+   - Cada control es una caja: icono, rótulo y selector dentro del mismo borde (.control-icono de RHEMX).
+   - Los botones son blancos con el icono en el color de marca (.btn-action-sm de RHEMX); encendidos, se rellenan.
+   - --alto-control: alto común (32 px con el dedo, 30 px con ratón). Anchos: 0–767 / 768–1023 / 1024+.
+   ========================================= */
+.siarhe-viz-wrapper { --alto-control: 32px; --s-marca: var(--s-btn-bg, #0A66C2); }
+@media (hover: hover) and (pointer: fine) { .siarhe-viz-wrapper { --alto-control: 30px; } }
+
+.siarhe-viz-wrapper .siarhe-controls-layout { gap: 8px; padding: 12px 16px; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-controls-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-controls-row ~ .siarhe-controls-row { padding-top: 8px; border-top: 1px dashed #d5dae1; }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-fila-titulo {
+    flex: 0 0 auto; margin: 0; font-family: inherit; font-size: 11.5px; font-weight: 700; color: var(--s-marca);
+    text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap;
+}
+
+/* Caja de un control: icono + rótulo + selector */
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-controls-row .siarhe-control-group {
+    display: inline-flex; flex-direction: row; align-items: center; gap: 6px; flex: 0 1 auto; width: auto; min-width: 0; max-width: 100%;
+    height: var(--alto-control); padding: 0 6px 0 10px; box-sizing: border-box;
+    background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; transition: border-color 0.15s ease;
+}
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-controls-row .siarhe-control-group[hidden] { display: none; }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-controls-row .siarhe-control-group:hover,
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-controls-row .siarhe-control-group:focus-within { border-color: var(--s-marca); }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-control-group > label {
+    display: inline-flex; align-items: center; gap: 6px; flex: none; margin: 0; font-family: inherit; font-size: 11.5px; font-weight: 700;
+    color: #64748b; text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap; line-height: 1;
+}
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-control-group > label .siarhe-ctl-icon { width: 16px; height: 16px; margin: 0; background-color: var(--s-marca); }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-custom-select,
+.siarhe-viz-wrapper .siarhe-controls-layout .mc-field { flex: 1 1 auto; width: auto; min-width: 0; }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-metric-select,
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-cs-trigger,
+.siarhe-viz-wrapper .siarhe-controls-layout .mc-trigger {
+    flex: 1 1 auto; width: auto; min-width: 0; max-width: 100%; height: calc(var(--alto-control) - 2px); min-height: 0;
+    padding: 0 4px; border: 0; border-radius: 4px; background-color: transparent; box-shadow: none;
+    font-size: 13.5px; font-weight: 600; color: #0F172A;
+}
+.siarhe-viz-wrapper .siarhe-controls-layout select.siarhe-metric-select { padding-right: 22px; text-overflow: ellipsis; }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-cs-trigger,
+.siarhe-viz-wrapper .siarhe-controls-layout .mc-trigger { min-width: 110px; gap: 6px; }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-cs-trigger > span,
+.siarhe-viz-wrapper .siarhe-controls-layout .mc-trigger > span { line-height: calc(var(--alto-control) - 2px); padding-right: 4px; }
+.siarhe-viz-wrapper .siarhe-controls-layout .mc-trigger.is-placeholder > span { color: #475569; font-weight: 600; }
+.siarhe-viz-wrapper .siarhe-controls-layout .mc-trigger.is-disabled { background: transparent; }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-cs-menu,
+.siarhe-viz-wrapper .siarhe-controls-layout .mc-menu { min-width: 260px; }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-buscar-entrada { cursor: text; font-weight: 400; outline: none; }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-controls-row .siarhe-control-group--buscar { flex: 1 1 280px; max-width: 420px; }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-control-group--buscar { position: relative; }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-control-group--buscar .siarhe-resultados {
+    position: absolute; top: calc(100% + 4px); left: -1px; right: -1px; z-index: 100; min-width: min(340px, 86vw); max-height: 320px;
+    margin: 0; padding: 4px; overflow-y: auto; list-style: none; border: 1px solid #CBD5E1; border-radius: 8px; background: #fff;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18);
+}
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-resultados[hidden] { display: none; }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-res-grupo { margin: 0; padding: 6px 6px 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--s-marca); }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-res-item { display: flex; flex-direction: column; margin: 0; padding: 5px 8px; border-radius: 6px; font-size: 13px; line-height: 1.35; color: #0F172A; cursor: pointer; }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-res-item small { font-size: 11.5px; color: #64748b; }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-res-item:hover,
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-res-item.activo { background: color-mix(in srgb, var(--s-marca) 10%, #fff); color: #0F172A; }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-res-vacio { margin: 0; padding: 8px; font-size: 12.5px; color: #64748b; }
+
+/* Botones y conmutadores no llevan caja propia */
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-controls-row .siarhe-control-group--action,
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-controls-row .siarhe-control-group--conm {
+    flex: 0 0 auto; height: auto; padding: 0; border: 0; background: transparent;
+}
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-conm { height: var(--alto-control); border-color: #cbd5e1; }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-conm-op { font-size: 13.5px; }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-conm-op.is-active { color: var(--s-marca); }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn,
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn:focus {
+    height: var(--alto-control); min-height: 0; padding: 0 12px; gap: 6px; white-space: nowrap; border-radius: 6px;
+    background-color: #fff; border: 1px solid #cbd5e1; color: #0F172A; font-size: 13px; font-weight: 600; box-shadow: none; transform: none;
+}
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn .siarhe-ctl-icon,
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn svg { margin: 0; width: 16px; height: 16px; color: var(--s-marca); }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn .siarhe-ctl-icon { background-color: var(--s-marca); }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn:hover,
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn:focus-visible { background-color: #F1F5F9; border-color: var(--s-marca); color: var(--s-marca); }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn.is-active,
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn[aria-pressed="true"],
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn[aria-expanded="true"] { background-color: var(--s-marca); border-color: var(--s-marca); color: var(--s-btn-text, #fff); box-shadow: none; }
+/* Encendido, el icono toma el color del texto del botón (sobre el relleno de marca) */
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn.is-active .siarhe-ctl-icon,
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn[aria-pressed="true"] .siarhe-ctl-icon,
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn[aria-expanded="true"] .siarhe-ctl-icon { color: inherit; background-color: var(--s-btn-text, #fff); }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn.is-active svg,
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn[aria-pressed="true"] svg,
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn[aria-expanded="true"] svg { color: var(--s-btn-text, #fff); }
+
+/* Tableta (768–1023): cuadrícula que reparte los controles; el título ocupa su propio renglón */
+@media (min-width: 768px) and (max-width: 1023px) {
+    .siarhe-viz-wrapper .siarhe-controls-layout .siarhe-controls-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+    .siarhe-viz-wrapper .siarhe-controls-layout .siarhe-fila-titulo { grid-column: 1 / -1; }
+    .siarhe-viz-wrapper .siarhe-controls-layout .siarhe-controls-row .siarhe-control-group { display: flex; width: 100%; max-width: none; }
+    .siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn { width: 100%; justify-content: center; }
+    .siarhe-viz-wrapper .siarhe-controls-layout .siarhe-conm { width: 100%; justify-content: space-between; }
+}
+/* Móvil (0–767): dos columnas; los controles con rótulo y el buscador a todo el ancho y los botones de dos en dos */
+@media (max-width: 767px) {
+    .siarhe-viz-wrapper .siarhe-controls-layout { padding: 10px 12px; }
+    .siarhe-viz-wrapper .siarhe-controls-layout .siarhe-controls-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .siarhe-viz-wrapper .siarhe-controls-layout .siarhe-fila-titulo,
+    .siarhe-viz-wrapper .siarhe-controls-layout .siarhe-controls-row .siarhe-control-group { grid-column: 1 / -1; display: flex; width: 100%; max-width: none; }
+    .siarhe-viz-wrapper .siarhe-controls-layout .siarhe-controls-row .siarhe-control-group--action { grid-column: auto; }
+    .siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn { width: 100%; justify-content: center; padding: 0 8px; }
+    .siarhe-viz-wrapper .siarhe-controls-layout .siarhe-conm { width: 100%; justify-content: space-between; }
+    .siarhe-viz-wrapper .siarhe-controls-layout .siarhe-cs-menu,
+    .siarhe-viz-wrapper .siarhe-controls-layout .mc-menu { min-width: 0; }
+}
+
+/* Pantalla completa (como RHEMX): el panel ocupa el ancho de la pantalla menos la columna de botones del mapa, a tamaño
+   real (sin reducir), con la × dentro; si no cabe en el alto se desplaza por dentro */
+.siarhe-viz-wrapper .siarhe-controls-layout.is-fullscreen-mode {
+    position: absolute; top: var(--siarhe-edge, 12px); left: var(--siarhe-edge, 12px); right: calc(var(--siarhe-edge, 12px) + 48px); bottom: auto;
+    width: auto; max-width: none; margin: 0; transform: none;
+    max-height: calc(100% - 2 * var(--siarhe-edge, 12px)); overflow-y: auto; overflow-x: hidden;
+    padding: 14px 16px; gap: 8px; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); z-index: 1000;
+}
+@media (min-width: 768px) and (min-height: 700px) {
+    .siarhe-viz-wrapper .siarhe-controls-layout.is-fullscreen-mode { overflow: visible; }   /* los desplegables pueden salir del panel */
+}
+.siarhe-viz-wrapper .siarhe-controls-layout.is-fullscreen-mode.is-hidden { display: none; }
+.siarhe-viz-wrapper .siarhe-controls-layout.is-fullscreen-mode .siarhe-controls-row:first-of-type { padding-right: 44px; }
+.siarhe-viz-wrapper .siarhe-controls-layout.is-fullscreen-mode .siarhe-close-controls-btn,
+.siarhe-viz-wrapper .siarhe-controls-layout.is-fullscreen-mode .siarhe-close-controls-btn:hover,
+.siarhe-viz-wrapper .siarhe-controls-layout.is-fullscreen-mode .siarhe-close-controls-btn:focus {
+    display: flex; position: absolute; top: 8px; right: 8px; bottom: auto; left: auto; transform: none; width: 34px; height: 34px;
+    border: 0; border-radius: 50%; background: var(--s-marca); color: var(--s-btn-text, #fff); font-size: 14px; box-shadow: none; z-index: 3;
+}
+.siarhe-viz-wrapper .siarhe-controls-layout.is-fullscreen-mode .siarhe-metric-select,
+.siarhe-viz-wrapper .siarhe-controls-layout.is-fullscreen-mode .mc-trigger { height: calc(var(--alto-control) - 2px); font-size: 13.5px; }
+
+/* =========================================
+   BARRA DE LA PÁGINA: CONTENEDOR / CANVAS
+   Conmutador del ancho de toda la página (no solo del mapa), arriba a la derecha de la visualización. «Contenedor»
+   limita el contenido al ancho de lectura; «Canvas» usa el ancho de la ventana. En pantallas de menos de 1024 px las
+   dos disposiciones son iguales y la barra no se muestra.
+   ========================================= */
+.siarhe-viz-wrapper .siarhe-barra-pagina { display: flex; justify-content: flex-end; margin: 0 0 12px; }
+.siarhe-viz-wrapper .siarhe-layout-toggle { display: inline-flex; padding: 2px; background: #fff; border: 1px solid #cbd5e1; border-radius: 99px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); }
+.siarhe-viz-wrapper .siarhe-layout-op,
+.siarhe-viz-wrapper .siarhe-layout-op:focus {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 0; height: 28px; margin: 0; padding: 0 13px; border: 0; border-radius: 99px;
+    background: transparent; color: #0F172A; font-family: inherit; font-size: 12.5px; font-weight: 600; line-height: 1; cursor: pointer;
+    box-shadow: none; text-transform: none; letter-spacing: 0; transition: background-color 0.15s ease, color 0.15s ease;
+}
+.siarhe-viz-wrapper .siarhe-layout-op .siarhe-ctl-icon { width: 16px; height: 16px; margin: 0; background-color: currentColor; }
+.siarhe-viz-wrapper .siarhe-layout-op:hover { background: color-mix(in srgb, var(--s-marca) 12%, #fff); color: #0F172A; }
+.siarhe-viz-wrapper .siarhe-layout-op[aria-pressed="true"],
+.siarhe-viz-wrapper .siarhe-layout-op[aria-pressed="true"]:hover,
+.siarhe-viz-wrapper .siarhe-layout-op[aria-pressed="true"]:focus { background: var(--s-marca); color: var(--s-btn-text, #fff); }
+.siarhe-viz-wrapper .siarhe-layout-op:focus-visible { outline: 2px solid var(--s-marca); outline-offset: 2px; }
+@media (max-width: 1023px) { .siarhe-viz-wrapper .siarhe-barra-pagina { display: none; } }
+
+/* =========================================
+   TABLA COMO LA DE RHEMX
+   Barra de opciones (ir al mapa, pantalla completa, CSV, Excel, JSON), columnas numéricas a la derecha, flecha de
+   orden y «S/D» atenuado. Los colores de encabezado y renglones siguen siendo los de Personalizar.
+   ========================================= */
+.siarhe-viz-wrapper .siarhe-tabla-barra.siarhe-controls-layout { margin: 0 0 10px; padding: 0; border: 0; background: transparent; }
+.siarhe-viz-wrapper .siarhe-table-wrapper .siarhe-table-container { margin-top: 0; }
+.siarhe-viz-wrapper table.siarhe-data-table th.siarhe-num,
+.siarhe-viz-wrapper table.siarhe-data-table td.siarhe-num { text-align: right; font-variant-numeric: tabular-nums; }
+.siarhe-viz-wrapper table.siarhe-data-table .siarhe-sort-arrow { display: inline-block; min-width: 1em; margin-left: 4px; font-size: 0.7em; }
+.siarhe-viz-wrapper table.siarhe-data-table td.siarhe-sin-dato { opacity: 0.6; }
+/* Comparación de dos años: el cambio en verde si sube y en guinda si baja (los colores de RHEMX) */
+.siarhe-viz-wrapper table.siarhe-data-table td.siarhe-cambio-sube { color: #006400; font-weight: 600; }
+.siarhe-viz-wrapper table.siarhe-data-table td.siarhe-cambio-baja { color: #9B2247; font-weight: 600; }
+.siarhe-viz-wrapper table.siarhe-data-table tr.siarhe-row-lugar td:first-child { font-weight: 700; }
+.siarhe-viz-wrapper .siarhe-table-wrapper:fullscreen { padding: 16px; background: #fff; overflow: auto; box-sizing: border-box; }
+.siarhe-viz-wrapper .siarhe-table-wrapper:fullscreen .siarhe-table-container { overflow: visible; }
+
+/* =========================================
+   PANEL «ESTILO DE MARCADORES» (como el de RHEMX)
+   Una fila por nivel de atención: forma, relleno y borde. Se abre bajo la fila «Marcadores de posición».
+   ========================================= */
+.siarhe-viz-wrapper .siarhe-estilos-lista { display: flex; flex-direction: column; gap: 6px; }
+.siarhe-viz-wrapper .siarhe-estilo-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 13px; }
+.siarhe-viz-wrapper .siarhe-estilo-fila strong { min-width: 110px; color: #0F172A; }
+.siarhe-viz-wrapper .siarhe-estilo-fila label { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: #64748b; font-size: 12.5px; font-weight: 400; }
+.siarhe-viz-wrapper .siarhe-estilo-fila select { height: 28px; min-height: 0; padding: 0 22px 0 6px; border: 1px solid #cbd5e1; border-radius: 4px; background-color: #fff; font-size: 13px; color: #0F172A; }
+.siarhe-viz-wrapper .siarhe-estilo-fila input[type="color"] { width: 34px; height: 26px; padding: 0; border: 1px solid #cbd5e1; border-radius: 4px; background: none; cursor: pointer; }
+.siarhe-viz-wrapper .siarhe-estilo-fila[data-sin-forma] label:has(select) { display: none; }
+
+/* Renglones de la tabla que llevan a un lugar (en la República, entrar al estado) */
+.siarhe-viz-wrapper table.siarhe-data-table tr.siarhe-row-enlace { cursor: pointer; }
+.siarhe-viz-wrapper table.siarhe-data-table tr.siarhe-row-enlace:hover td { cursor: pointer; }
+
+/* Selectores propios de la tabla (espejo de los del mapa) y renglón del lugar señalado en el mapa */
+.siarhe-viz-wrapper .siarhe-tabla-barra .siarhe-tabla-selectores { margin-bottom: 8px; }
+.siarhe-viz-wrapper table.siarhe-data-table tbody tr.siarhe-row-resaltada td { background-color: var(--s-th-hover, #e2e8f0); }
+
+/* ==========================================
+   CIFRAS, RESUMEN Y NOTA COMO EN RHEMX (0.1.17.0)
+   Tarjetas del encabezado del mapa (.tile-kpi de RHEMX), cifras resaltadas del resumen y nota al pie (app.cifras).
+   ========================================== */
+.siarhe-viz-wrapper .siarhe-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+@media (min-width: 1024px) { .siarhe-viz-wrapper .siarhe-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.siarhe-viz-wrapper .siarhe-kpis:empty { border-radius: 6px; background: #f1f5f9; }
+.siarhe-viz-wrapper .siarhe-kpi {
+    box-sizing: border-box; display: flex; flex-direction: column; min-height: 124px; padding: 12px 12px 0;
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+.siarhe-viz-wrapper .siarhe-kpi-titulo {
+    display: flex; align-items: center; justify-content: center; min-height: 2.6em;
+    font-size: 13px; font-weight: 600; line-height: 1.3; text-align: center; color: #475569;
+}
+.siarhe-viz-wrapper .siarhe-kpi-valor {
+    margin-top: 4px; font-size: 26px; font-weight: 700; line-height: 1.1; text-align: center;
+    font-variant-numeric: tabular-nums; color: var(--s-marca);
+}
+.siarhe-viz-wrapper .siarhe-kpi-periodo { margin-top: 2px; font-size: 11.5px; line-height: 1.3; text-align: center; color: #64748b; }
+.siarhe-viz-wrapper .siarhe-kpi-nota { margin: 0; padding: 4px 0 8px; font-size: 11.5px; line-height: 1.3; text-align: center; color: #64748b; }
+@media (max-width: 767px) { .siarhe-viz-wrapper .siarhe-kpi-valor { font-size: 22px; } }
+
+.siarhe-viz-wrapper .siarhe-cifra { color: var(--s-marca); }
+
+.siarhe-viz-wrapper .siarhe-nota-mapa { margin: 10px 2px 0; font-size: 12.8px; line-height: 1.5; color: #475569; }
+.siarhe-viz-wrapper .siarhe-nota-mapa em { font-style: italic; font-weight: 600; color: #0f172a; }
+
+/* ==========================================
+   CENTRADO ÓPTICO DE LOS TEXTOS (0.1.18.0)
+   app.centraTextos mide con la fuente del sitio cuánto se desvía el centro de las mayúsculas del centro de su caja y deja
+   la corrección en --siarhe-aj-* (px; positivo = bajar). Se mueve solo el texto: los iconos vuelven a su lugar.
+   ========================================== */
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-control-group > label { position: relative; top: var(--siarhe-aj-rotulo, 0px); }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-control-group > label .siarhe-ctl-icon { position: relative; top: calc(-1 * var(--siarhe-aj-rotulo, 0px)); }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-fila-titulo { position: relative; top: var(--siarhe-aj-titulo, 0px); }
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn,
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn:focus {
+    padding-top: max(0px, calc(2 * var(--siarhe-aj-boton, 0px)));
+    padding-bottom: max(0px, calc(-2 * var(--siarhe-aj-boton, 0px)));
+}
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn .siarhe-ctl-icon,
+.siarhe-viz-wrapper .siarhe-controls-layout .siarhe-btn svg { position: relative; top: calc(-1 * var(--siarhe-aj-boton, 0px)); }
+.siarhe-viz-wrapper .siarhe-conm-op { position: relative; top: var(--siarhe-aj-conm, 0px); }
+.siarhe-viz-wrapper .siarhe-table-toggle::before { position: relative; top: var(--siarhe-aj-tabla, 0px); }
+
+/* Ficha de las unidades del sistema (estructura de RHEMX, .geo-tip / .geo-ficha-*) */
+.siarhe-viz-wrapper .siarhe-ficha { font-size: 11.8px; line-height: 1.4; max-width: 320px; }
+.siarhe-viz-wrapper .siarhe-ficha-nombre { margin-bottom: 4px; font-size: 13px; font-weight: 700; }
+.siarhe-viz-wrapper .siarhe-ficha-sep { margin: 6px 0; border-top: 1px dashed rgba(255, 255, 255, 0.25); }
+.siarhe-viz-wrapper .siarhe-ficha-fila strong { font-weight: 700; font-size: inherit; color: inherit; }
+.siarhe-viz-wrapper .siarhe-ficha, .siarhe-viz-wrapper .siarhe-ficha strong, .siarhe-viz-wrapper .siarhe-ficha span { font-family: inherit; letter-spacing: normal; }
