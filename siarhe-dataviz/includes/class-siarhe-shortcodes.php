@@ -1,4 +1,4 @@
-<?php // /includes/class-siarhe-shortcodes.php
+<?php
 if ( ! defined( 'ABSPATH' ) ) exit;
 
 class Siarhe_Shortcodes {
@@ -9,22 +9,6 @@ class Siarhe_Shortcodes {
         
         // Cargar scripts frontend (D3, Leaflet, CSS propios) solo en el frontend
         add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_frontend_scripts' ) );
-    }
-
-    /**
-     * Indica si la página que se está mostrando usa un shortcode del plugin, para imprimir su hoja de estilos en <head>.
-     * Busca en el contenido y en los datos de Elementor (allí queda el shortcode cuando se pone en un widget). El filtro
-     * `siarhe_estilos_en_cabecera` permite forzarlo en páginas que arman el contenido de otra forma.
-     */
-    private function pagina_usa_shortcode() {
-        $usa = false;
-        if ( is_singular() ) {
-            $id     = get_queried_object_id();
-            $patron = '/\[siarhe_mapa_(?:M|T|MT)_CVE_ENT_/';
-            $usa    = (bool) preg_match( $patron, (string) get_post_field( 'post_content', $id ) )
-                   || (bool) preg_match( $patron, (string) get_post_meta( $id, '_elementor_data', true ) );
-        }
-        return (bool) apply_filters( 'siarhe_estilos_en_cabecera', $usa );
     }
 
     /**
@@ -60,36 +44,27 @@ class Siarhe_Shortcodes {
      * Renderiza la vista utilizando la plantilla PHP separada.
      */
     public function render_viz( $slug, $cve_ent, $mode, $nombre_entidad = '' ) {
-        // Respaldo: shortcodes fuera del contenido principal (widgets, builders)
-        wp_enqueue_style( 'siarhe-frontend-css' );
-
         global $wpdb;
         $table_assets = $wpdb->prefix . 'siarhe_static_assets';
         
-        // 1. Geometrias de la entidad por marco geoestadistico (mapa base y capa detallada)
-        $geos = Siarhe_Geo::archivos( $slug );
+        // 1. Buscar GeoJSON activo (y sus metadatos)
+        $geojson = $wpdb->get_row( $wpdb->prepare( 
+            "SELECT ruta_archivo, anio_reporte, fecha_corte, referencia_bibliografica 
+             FROM $table_assets WHERE entidad_slug = %s AND tipo_archivo = 'geojson' AND es_activo = 1", 
+            $slug 
+        ));
 
         // 2. Buscar CSV Estático activo (y sus metadatos)
         $csv = $wpdb->get_row( $wpdb->prepare( 
-            "SELECT ruta_archivo, ruta_json, anio_reporte, fecha_corte, referencia_bibliografica 
-             FROM $table_assets WHERE entidad_slug = %s AND tipo_archivo = 'static_min' AND tema = %s AND es_activo = 1
-             ORDER BY anio_reporte DESC, unidad = 'plazas' DESC LIMIT 1", 
-            $slug, siarhe_base_tema_mapa()
+            "SELECT ruta_archivo, anio_reporte, fecha_corte, referencia_bibliografica 
+             FROM $table_assets WHERE entidad_slug = %s AND tipo_archivo = 'static_min' AND es_activo = 1", 
+            $slug 
         ));
-
-        // El mapa abre con el marco que corresponde al año de la base mas reciente
-        $anio_datos  = $csv ? (int) $csv->anio_reporte : (int) gmdate( 'Y' );
-        $marco_base  = Siarhe_Geo::marco_para( $anio_datos, array_keys( $geos['base'] ) );
-        $geojson     = $marco_base ? $geos['base'][ $marco_base ] : null;
 
         // Construir URLs completas
         $geojson_url = $geojson ? SIARHE_UPLOAD_URL . $geojson->ruta_archivo : '';
         $csv_url     = $csv ? SIARHE_UPLOAD_URL . $csv->ruta_archivo : '';
-        // El JSON optimizado (mas ligero) es el que lee el mapa; si no existe, se usa el CSV
-        if ( $csv && ! empty( $csv->ruta_json ) && file_exists( SIARHE_UPLOAD_DIR . ltrim( $csv->ruta_json, '/' ) ) ) {
-            $csv_url = SIARHE_UPLOAD_URL . $csv->ruta_json;
-        }
-        $anio        = $anio_datos;
+        $anio        = $geojson ? $geojson->anio_reporte : date('Y');
 
         // Preparar Referencias y Fechas para la vista
         $geo_ref     = $geojson ? $geojson->referencia_bibliografica : 'SIARHE';
@@ -99,32 +74,17 @@ class Siarhe_Shortcodes {
         $csv_date    = $csv ? date_i18n('d/M/Y', strtotime($csv->fecha_corte)) : '';
 
         // VALIDACIÓN DE ERRORES VISIBLES
-        if ( empty($geojson_url) && strpos($mode, 'M') !== false ) {
+        if ( empty($geojson_url) ) {
             return "<div style='background:#fff5f5; border:1px solid #fc8181; padding:20px; color:#c53030; border-radius:4px; margin:20px 0;'>
-                        <strong>⚠️ Configuración Incompleta (Mapa):</strong><br>
-                        No se encontró un mapa cargado para <em>" . esc_html( $nombre_entidad . ' (' . $slug . ')' ) . "</em>.<br>
-                        <small>Ve al Admin > SIARHE > Carga de Datos > Geolocalización y sube el mapa correspondiente.</small>
-                   </div>";
-        }
-        
-        if ( empty($csv_url) && strpos($mode, 'T') !== false ) {
-            return "<div style='background:#fff5f5; border:1px solid #fc8181; padding:20px; color:#c53030; border-radius:4px; margin:20px 0;'>
-                        <strong>⚠️ Configuración Incompleta (Datos):</strong><br>
-                        No se encontró un archivo CSV activo para <em>" . esc_html( $nombre_entidad . ' (' . $slug . ')' ) . "</em>.<br>
-                        <small>Ve al Admin > SIARHE > Carga de Datos y sube la base estática correspondiente.</small>
+                        <strong>⚠️ Configuración Incompleta:</strong><br>
+                        No se encontró un archivo GeoJSON activo para <em>$nombre_entidad ($slug)</em>.<br>
+                        <small>Ve al Admin > SIARHE > Carga de Datos y sube el mapa correspondiente.</small>
                    </div>";
         }
 
         // 3. Cargar la Plantilla PHP
         ob_start();
-
-        // Si la hoja de estilos no salió en <head> (el shortcode está en una plantilla o un widget que no se detectó), se imprime
-        // aquí, justo antes de la visualización: el navegador no dibuja lo que sigue hasta tenerla y la página no se recorre al
-        // aplicarse. Impresa al final del <body>, como haría WordPress por su cuenta, la visualización se veía primero sin estilo.
-        if ( ! wp_style_is( 'siarhe-frontend-css', 'done' ) ) {
-            wp_print_styles( array( 'siarhe-frontend-css' ) );
-        }
-
+        
         $template_path = SIARHE_PATH . 'public/partials/siarhe-view.php';
         
         if ( file_exists( $template_path ) ) {
@@ -132,7 +92,7 @@ class Siarhe_Shortcodes {
             include $template_path;
         } else {
             if ( current_user_can('manage_options') ) {
-                echo "<div style='border:1px solid red; padding:10px;'>Error CRÍTICO SIARHE: No se encuentra la plantilla en <code>" . esc_html( $template_path ) . "</code></div>";
+                echo "<div style='border:1px solid red; padding:10px;'>Error CRÍTICO SIARHE: No se encuentra la plantilla en <code>$template_path</code></div>";
             }
         }
 
@@ -145,35 +105,76 @@ class Siarhe_Shortcodes {
      */
     public function enqueue_frontend_scripts() {
         // 1. Cargar estilos Frontend
-        wp_register_style( 'siarhe-frontend-css', SIARHE_URL . 'public/css/siarhe-frontend.css', array(), SIARHE_VERSION );
+        wp_enqueue_style( 'siarhe-frontend-css', SIARHE_URL . 'public/css/siarhe-frontend.css', array(), SIARHE_VERSION );
 
-        // 2. Variables CSS dinamicas (colores): unico punto de inyeccion, ver siarhe_get_css_variables_css()
-        wp_add_inline_style( 'siarhe-frontend-css', siarhe_get_css_variables_css() );
+        // 2. INYECTAR VARIABLES CSS DINÁMICAS (Colores)
+        $opts = get_option( 'siarhe_map_options', [] );
+        
+        $defaults = [
+            'map_c1' => '#eff3ff', 'map_c2' => '#bdd7e7', 'map_c3' => '#9ecae1', 'map_c4' => '#6baed6', 'map_c5' => '#08519c',
+            'map_zero' => '#d9d9d9', 'map_null' => '#000000',
+            
+            'th_bg' => '#f4f4f4', 'th_text' => '#333', 
+            'tr_odd' => '#fff', 'tr_odd_txt' => '#555',
+            'tr_even' => '#f9f9f9', 'tr_even_txt' => '#555',
+            'tr_total_bg' => '#e8f4fd', 'tr_total_txt' => '#000', 
+            'border_color' => '#ddd', 'border_width' => '1'
+        ];
+        
+        $c = wp_parse_args( $opts, $defaults );
 
-        // 3. Registrar D3.js (se encola como dependencia de siarhe-core-js solo cuando hay un shortcode)
-        //    Primero la copia del plugin (misma versión siempre y sin depender de terceros); el CDN queda de respaldo
-        wp_register_script( 'd3-js', SIARHE_URL . 'public/js/libs/d3.v7.min.js', array(), '7.9.0', true );
+        // Generamos el bloque de CSS Variables
+        $custom_css = "
+            :root {
+                /* Mapa */
+                --s-map-c1: {$c['map_c1']};
+                --s-map-c2: {$c['map_c2']};
+                --s-map-c3: {$c['map_c3']};
+                --s-map-c4: {$c['map_c4']};
+                --s-map-c5: {$c['map_c5']};
+                --s-map-zero: {$c['map_zero']};
+                --s-map-null: {$c['map_null']};
+                
+                /* Tabla */
+                --s-th-bg: {$c['th_bg']};
+                --s-th-text: {$c['th_text']};
+                --s-tr-odd: {$c['tr_odd']};
+                --s-tr-odd-txt: {$c['tr_odd_txt']};
+                --s-tr-even: {$c['tr_even']};
+                --s-tr-even-txt: {$c['tr_even_txt']};
+                --s-total-bg: {$c['tr_total_bg']};
+                --s-total-txt: {$c['tr_total_txt']};
+                --s-border: {$c['border_width']}px solid {$c['border_color']};
+            }
+        ";
+        wp_add_inline_style( 'siarhe-frontend-css', $custom_css );
 
-        // Respaldo en el CDN: siarhe-core.js lo carga solo si la copia local falla o no trae las funciones de D3 que se usan
-        wp_add_inline_script(
-            'd3-js',
-            'window.SiarheDataVizConfig = ' . wp_json_encode( array(
-                'd3Fallback' => 'https://d3js.org/d3.v7.min.js',
-                // Lectura de TopoJSON: se cargan solo cuando la geometria es una topologia (pagina y worker)
-                'topojson'   => SIARHE_URL . 'public/js/libs/topojson-client.min.js?ver=3.1.0',
-                'topoHelper' => SIARHE_URL . 'public/js/siarhe-topo.js?ver=' . SIARHE_VERSION,
-                // Lectura de las capas de marcadores en JSON dentro del worker
-                'capas'      => SIARHE_URL . 'public/js/siarhe-capas.js?ver=' . SIARHE_VERSION,
-                // SheetJS: se pide solo al descargar la tabla en Excel
-                'xlsx'       => SIARHE_URL . 'public/js/libs/xlsx.full.min.js?ver=0.18.5',
-            ) ) . ';',
-            'before'
-        );
+        // 3. Cargar D3.js (Librería Externa - Versión 7)
+        wp_enqueue_script( 'd3-js', 'https://d3js.org/d3.v7.min.js', array(), '7.0.0', true );
 
-        // 4. Si la página usa un shortcode del plugin, el CSS va en <head>: encolado desde el shortcode llegaría al final del
-        //    <body> y la visualización se dibujaría primero sin estilo (cambio de diseño que penaliza la medición de Google)
-        if ( $this->pagina_usa_shortcode() ) {
-            wp_enqueue_style( 'siarhe-frontend-css' );
+        // 4. Cargar nuestro Script Principal (Depende de D3.js)
+        wp_enqueue_script( 'siarhe-viz-js', SIARHE_URL . 'public/js/siarhe-viz.js', array('d3-js'), SIARHE_VERSION, true );
+
+        // 5. INYECTAR DATOS DINÁMICOS A JS (Marcadores, URLs, Home)
+        // Esto permite que el JS sepa a dónde navegar y dónde están los CSVs de marcadores
+        $entities = siarhe_get_entities();
+        $urls_map = [];
+        foreach ( $entities as $slug => $data ) {
+            // Estructura de URL: /entidad/nombre-entidad/
+            $urls_map[$data['CVE_ENT']] = home_url( "/entidad/$slug/" );
         }
+
+        $siarhe_data = [
+            'entity_urls' => $urls_map,
+            'home_url'    => home_url( '/mapa-nacional/' ), // URL del mapa principal
+            'markers'     => [
+                // Rutas a los CSV de marcadores (subidos en la carpeta de uploads del plugin)
+                'CATETER'          => SIARHE_UPLOAD_URL . 'clinicas-cateteres.csv',
+                'HERIDAS'          => SIARHE_UPLOAD_URL . 'clinicas-heridas.csv',
+                'ESTABLECIMIENTOS' => SIARHE_UPLOAD_URL . 'establecimientos-salud.csv' // <--- AGREGADO
+            ]
+        ];
+
+        wp_localize_script( 'siarhe-viz-js', 'siarheData', $siarhe_data );
     }
 }
