@@ -1,0 +1,725 @@
+<?php // /admin/partials/settings-tabs/tab-marcadores.php
+if ( ! defined( 'ABSPATH' ) ) exit;
+
+$current_user = wp_get_current_user();
+$editor_name = $current_user->display_name ?: $current_user->user_login;
+$current_time = current_time('mysql');
+
+$upload_dir = wp_upload_dir();
+$markers_dir = $upload_dir['basedir'] . '/siarhe-data/markers/';
+$available_csvs = [];
+
+if ( file_exists($markers_dir) && is_dir($markers_dir) ) {
+    $files = scandir($markers_dir);
+    foreach ($files as $file) {
+        if (pathinfo($file, PATHINFO_EXTENSION) === 'csv') {
+            $available_csvs[] = $file;
+        }
+    }
+}
+
+$defaults = [
+    'CATETER' => ['label' => 'Clínicas de catéteres', 'tipo' => 'posicion', 'archivo' => 'clinicas-cateteres.csv', 'filtro_col' => '', 'filtro_val' => '', 'visibilidad' => 'publico', 'is_core' => true],
+    'HERIDAS' => ['label' => 'Clínicas de heridas', 'tipo' => 'posicion', 'archivo' => 'clinicas-heridas.csv', 'filtro_col' => '', 'filtro_val' => '', 'visibilidad' => 'publico', 'is_core' => true],
+    'ESTAB_1' => ['label' => 'Establecimientos (1er Nivel)', 'tipo' => 'posicion', 'archivo' => 'establecimientos-salud.csv', 'filtro_col' => 'cve_n_atencion', 'filtro_val' => '1', 'visibilidad' => 'publico', 'is_core' => true],
+    'ESTAB_2' => ['label' => 'Establecimientos (2do Nivel)', 'tipo' => 'posicion', 'archivo' => 'establecimientos-salud.csv', 'filtro_col' => 'cve_n_atencion', 'filtro_val' => '2', 'visibilidad' => 'publico', 'is_core' => true],
+    'ESTAB_3' => ['label' => 'Establecimientos (3er Nivel)', 'tipo' => 'posicion', 'archivo' => 'establecimientos-salud.csv', 'filtro_col' => 'cve_n_atencion', 'filtro_val' => '3', 'visibilidad' => 'publico', 'is_core' => true],
+    'ESTAB_6' => ['label' => 'Establecimientos (No Aplica)', 'tipo' => 'posicion', 'archivo' => 'establecimientos-salud.csv', 'filtro_col' => 'cve_n_atencion', 'filtro_val' => '6', 'visibilidad' => 'publico', 'is_core' => true]
+];
+
+$defaults_json = wp_json_encode($defaults);
+
+$marcadores_json = get_option( 'siarhe_marcadores_config', '' );
+if ( empty($marcadores_json) ) {
+    $marcadores_json = $defaults_json;
+} else {
+    $marcadores_json = wp_unslash($marcadores_json);
+}
+?>
+
+<style>
+    /* Estilos específicos para reglas (Mantenidos aquí porque son únicos de esta pestaña) */
+    .siarhe-rule-row { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; background: #fff; padding: 10px; border: 1px solid #e2e8f0; border-radius: 4px; }
+    .siarhe-rule-row input { width: 100%; }
+    .siarhe-rule-col { flex: 1; }
+    .btn-remove-rule { color: #d63638; cursor: pointer; font-size: 20px; line-height: 1; padding: 5px; }
+    .btn-remove-rule:hover { color: #a00; }
+    
+    .siarhe-switch { position: relative; display: inline-block; width: 44px; height: 24px; vertical-align: middle; margin-right: 10px; }
+    .siarhe-switch input { opacity: 0; width: 0; height: 0; }
+    .siarhe-slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #cbd5e1; transition: .3s; border-radius: 24px; }
+    .siarhe-slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 4px; bottom: 4px; background-color: white; transition: .3s; border-radius: 50%; }
+    .siarhe-switch input:checked + .siarhe-slider { background-color: #007cba; }
+    .siarhe-switch input:checked + .siarhe-slider:before { transform: translateX(20px); }
+</style>
+
+<div class="card siarhe-upload-card" style="max-width: 100%; padding: 20px; margin-bottom: 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+        <div>
+            <h2 style="margin-top: 0;">📍 Gestor de Marcadores Espaciales (CSV)</h2>
+            <p style="margin-bottom: 0;">Administra las capas de puntos sobre el mapa. Puedes configurar marcadores de <strong>Posición</strong> o de <strong>Espectro</strong>, agrupar datos nominales y activar resúmenes geográficos.</p>
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <button type="button" class="button button-secondary" id="btn-add-marcador">
+                <span class="dashicons dashicons-plus-alt2" style="margin-top:3px;"></span> Añadir Nuevo
+            </button>
+            <button type="button" class="button button-link-delete" id="btn-reset-marcadores" style="color: #d63638; border: 1px solid #d63638; padding: 0 10px; border-radius: 3px; background: #fff;">
+                <span class="dashicons dashicons-undo" style="margin-top:3px;"></span> Restaurar Iniciales
+            </button>
+        </div>
+    </div>
+
+    <input type="hidden" name="siarhe_marcadores_config" id="siarhe_marcadores_config" value="<?php echo esc_attr($marcadores_json); ?>">
+    
+    <input type="hidden" id="siarhe_default_marcadores" value="<?php echo esc_attr($defaults_json); ?>">
+    <input type="hidden" id="siarhe_current_user_mk" value="<?php echo esc_attr($editor_name); ?>">
+    <input type="hidden" id="siarhe_current_time_mk" value="<?php echo esc_attr($current_time); ?>">
+</div>
+
+<div class="card" style="max-width: 100%; padding: 0; overflow: hidden;">
+    
+    <div class="siarhe-toolbar">
+        <div class="siarhe-table-controls">
+            <label style="font-size: 13px; color: #3c434a;">
+                Mostrar 
+                <select id="siarhe-items-per-page" style="margin: 0 5px; padding: 2px 24px 2px 8px; font-size: 13px; min-height: 28px;">
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                    <option value="all">Todos</option>
+                </select> 
+                registros
+            </label>
+        </div>
+
+        <div class="siarhe-search-box">
+            <span class="dashicons dashicons-search"></span>
+            <input type="text" id="siarhe-search-marcadores" placeholder="Buscar por clave, etiqueta, tipo o archivo...">
+        </div>
+    </div>
+
+    <table id="siarhe-marcadores-table" class="siarhe-table">
+        <thead>
+            <tr>
+                <th style="width: 15%;">Clave (Interna)</th>
+                <th style="width: 20%;">Etiqueta (Menú)</th>
+                <th style="width: 10%;">Tipo</th>
+                <th style="width: 20%;">Fuente CSV & Filtro</th>
+                <th style="width: 20%;">Auditoría</th>
+                <th style="width: 15%;">Acciones</th>
+            </tr>
+        </thead>
+        <tbody id="siarhe-marcadores-tbody">
+            </tbody>
+    </table>
+
+    <div class="siarhe-pagination">
+        <div id="siarhe-marcadores-count" style="font-size: 13px; color: #64748b;"></div>
+        <div class="siarhe-page-numbers" id="siarhe-pagination-controls"></div>
+    </div>
+</div>
+
+<div id="siarhe-edit-marcador-modal" class="siarhe-modal-overlay">
+    <div class="siarhe-modal-content" style="max-width: 650px;">
+        <h2 style="margin-top:0; border-bottom: 1px solid #eee; padding-bottom: 15px;">
+            <span class="dashicons dashicons-location"></span> <span id="modal-mk-title">Editar Marcador</span>
+        </h2>
+        
+        <div class="notice notice-info inline" id="modal-mk-core-notice" style="display:none; margin-bottom:15px;">
+            <p>🔒 Este es un marcador <strong>nativo</strong> del sistema. Su clave interna y fuente no pueden modificarse.</p>
+        </div>
+
+        <input type="hidden" id="modal-mk-original-key">
+        <input type="hidden" id="modal-mk-is-core">
+        <input type="hidden" id="modal-mk-created-by">
+        <input type="hidden" id="modal-mk-created-at">
+
+        <table class="form-table">
+            <tr>
+                <th><label>Clave Interna</label></th>
+                <td>
+                    <input type="text" id="modal-mk-key" class="regular-text" required placeholder="ej. ESTAB_4">
+                    <p class="description">Identificador único en el sistema (sin espacios).</p>
+                </td>
+            </tr>
+            <tr>
+                <th><label>Etiqueta Pública</label></th>
+                <td>
+                    <input type="text" id="modal-mk-label" class="regular-text" style="width:100%;" required placeholder="ej. Unidades Móviles">
+                    <p class="description">El nombre que verán los usuarios en el selector y la leyenda.</p>
+                </td>
+            </tr>
+            <tr>
+                <th><label>Archivo Fuente (CSV)</label></th>
+                <td>
+                    <select id="modal-mk-archivo" style="width:100%;">
+                        <option value="">-- Seleccionar archivo --</option>
+                        <?php foreach($available_csvs as $csv): ?>
+                            <option value="<?php echo esc_attr($csv); ?>"><?php echo esc_html($csv); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <?php if(empty($available_csvs)): ?>
+                        <p class="description" style="color:#d63638;">No hay archivos CSV en la carpeta <code>/siarhe-data/markers/</code>.</p>
+                    <?php endif; ?>
+                </td>
+            </tr>
+            
+            <tr>
+                <th><label>Tipo de Visualización</label></th>
+                <td>
+                    <select id="modal-mk-tipo">
+                        <option value="posicion">📍 Posición (Ícono fijo por establecimiento)</option>
+                        <option value="espectro">🔴 Espectro (Burbuja por Densidad/Epidemiología)</option>
+                    </select>
+                </td>
+            </tr>
+
+            <tr id="mk-filtro-row" style="background: #f8fafc;">
+                <th><label>Lógica de Filtrado<br><small style="font-weight:normal;">(Opcional)</small></label></th>
+                <td>
+                    <p class="description" style="margin-top:0; margin-bottom:5px;">Útil si un solo CSV contiene múltiples categorías (Ej. Nivel de Atención).</p>
+                    <input type="text" id="modal-mk-filtro-col" class="small-text" style="width:45%;" placeholder="Columna (ej. cve_n_atencion)">
+                    <span style="display:inline-block; width:5%; text-align:center;">=</span>
+                    <input type="text" id="modal-mk-filtro-val" class="small-text" style="width:45%;" placeholder="Valor (ej. 1)">
+                </td>
+            </tr>
+
+            <tr id="mk-espectro-row" style="display:none; background: #f0f9ff;">
+                <th><label>Configuración de Espectro</label></th>
+                <td>
+                    <label><strong>Clave Relacionada (Par)</strong></label><br>
+                    <input type="text" id="modal-mk-espectro-pair" class="regular-text" placeholder="Ej. tasa_total" style="margin-bottom:10px; width: 100%;">
+                    <p class="description" style="margin-top:0; margin-bottom:15px;">Si escribes la clave interna de un <strong>Indicador</strong> (ej. <code>tasa_total</code>), el sistema sugerirá activar este marcador automáticamente cuando el usuario seleccione dicho indicador.</p>
+
+                    <label><strong>Modo de Cálculo</strong></label><br>
+                    <select id="modal-mk-espectro-calc" style="margin-bottom:10px; width:100%;">
+                        <option value="absoluto">Basado en Valor Absoluto (Crudo)</option>
+                        <option value="relativo">Basado en Tasa Relativa (Poblacional) - Próximamente</option>
+                    </select><br>
+
+                    <label><strong>Columna Numérica</strong></label><br>
+                    <input type="text" id="modal-mk-espectro-col" class="regular-text" placeholder="Columna a evaluar (ej. total_casos)" style="width: 100%;">
+                    <p class="description">El tamaño de la burbuja se calculará en base a los números de esta columna.</p>
+                </td>
+            </tr>
+
+            <tr style="background: #faf5ff;">
+                <th><label>Agrupación y Tooltip<br><small style="font-weight:normal;">(Para bases nominales)</small></label></th>
+                <td>
+                    <p class="description" style="margin-top:0; margin-bottom:10px;">Si tu base tiene múltiples casos para un mismo punto, agrúpalos aquí para sumar y crear reglas en el tooltip.</p>
+                    
+                    <label><strong>1. Agrupar puntos por columna:</strong></label><br>
+                    <input type="text" id="modal-mk-agrupar-col" class="regular-text" placeholder="Ej. CLUES (Dejar vacío si no aplica)" style="margin-bottom:15px; width: 100%;">
+
+                    <label><strong>2. Reglas de Conteo en Tooltip (Máx 5):</strong></label>
+                    <div id="rules-container" style="margin-top:5px;"></div>
+                    
+                    <button type="button" class="button button-small" id="btn-add-rule" style="margin-top:5px;">
+                        <span class="dashicons dashicons-plus-alt2" style="margin-top:2px;"></span> Añadir Regla
+                    </button>
+                </td>
+            </tr>
+
+            <tr style="background: #f0fdf4; border-top: 1px dashed #ccc;">
+                <th><label>Resumen Geográfico</label></th>
+                <td>
+                    <label class="siarhe-switch">
+                        <input type="checkbox" id="modal-mk-resumen-geo">
+                        <span class="siarhe-slider"></span>
+                    </label>
+                    <span style="font-weight:bold; color:#166534; vertical-align: middle;">Sumar valores a nivel Municipio/Estado</span>
+                    <p class="description" style="margin-top:8px;">Si se activa, cuando el usuario pase el cursor sobre un municipio, se sumarán los datos de este marcador y se mostrarán en el tooltip geográfico principal.</p>
+                </td>
+            </tr>
+
+            <tr>
+                <th><label>Visibilidad</label></th>
+                <td>
+                    <select id="modal-mk-visibilidad">
+                        <option value="publico">Público (Visible para todos)</option>
+                        <option value="registrados">Privado (Solo usuarios registrados)</option>
+                        <option value="oculto">Oculto (No mostrar en frontend)</option>
+                    </select>
+                </td>
+            </tr>
+        </table>
+        <div style="text-align:right; margin-top:20px; border-top: 1px solid #eee; padding-top: 15px;">
+            <button type="button" class="button button-secondary" id="close-mk-modal">Cancelar</button>
+            <button type="button" class="button button-primary" id="save-mk-btn">Aplicar Cambios</button>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const inputJson = document.getElementById('siarhe_marcadores_config');
+    const defaultJson = document.getElementById('siarhe_default_marcadores').value;
+    const currentUser = document.getElementById('siarhe_current_user_mk').value;
+    const currentTime = document.getElementById('siarhe_current_time_mk').value;
+    
+    const tbody = document.getElementById('siarhe-marcadores-tbody');
+    const modal = document.getElementById('siarhe-edit-marcador-modal');
+    
+    const tipoSelect = document.getElementById('modal-mk-tipo');
+    const espectroRow = document.getElementById('mk-espectro-row');
+    
+    const searchInput = document.getElementById('siarhe-search-marcadores');
+    const itemsPerPageSelect = document.getElementById('siarhe-items-per-page');
+    const paginationControls = document.getElementById('siarhe-pagination-controls');
+    const countDisplay = document.getElementById('siarhe-marcadores-count');
+
+    tipoSelect.addEventListener('change', (e) => {
+        espectroRow.style.display = e.target.value === 'espectro' ? 'table-row' : 'none';
+    });
+
+    let marcadoresObj = {};
+    try { marcadoresObj = JSON.parse(inputJson.value); } catch (e) {}
+
+    let currentPage = 1;
+    let itemsPerPage = 25;
+    let filteredKeys = [];
+
+    const rulesContainer = document.getElementById('rules-container');
+    const btnAddRule = document.getElementById('btn-add-rule');
+    const MAX_RULES = 5;
+
+    function renderRules(rulesArray = []) {
+        rulesContainer.innerHTML = '';
+        rulesArray.forEach((rule) => addRuleRow(rule.label, rule.col, rule.val));
+        updateAddRuleBtn();
+    }
+
+    function addRuleRow(label = '', col = '', val = '') {
+        if (rulesContainer.children.length >= MAX_RULES) return;
+
+        const row = document.createElement('div');
+        row.className = 'siarhe-rule-row';
+        row.innerHTML = `
+            <div class="siarhe-rule-col"><input type="text" class="rule-label" placeholder="Etiqueta (Ej. Graves)" value="${label}"></div>
+            <div class="siarhe-rule-col"><input type="text" class="rule-col" placeholder="Columna (Ej. gravedad)" value="${col}"></div>
+            <div style="font-weight:bold;">=</div>
+            <div class="siarhe-rule-col"><input type="text" class="rule-val" placeholder="Valor (Ej. grave)" value="${val}"></div>
+            <span class="dashicons dashicons-no-alt btn-remove-rule" title="Eliminar Regla"></span>
+        `;
+
+        row.querySelector('.btn-remove-rule').addEventListener('click', () => {
+            row.remove();
+            updateAddRuleBtn();
+        });
+
+        rulesContainer.appendChild(row);
+        updateAddRuleBtn();
+    }
+
+    function updateAddRuleBtn() {
+        if (rulesContainer.children.length >= MAX_RULES) {
+            btnAddRule.style.display = 'none';
+        } else {
+            btnAddRule.style.display = 'inline-flex';
+        }
+    }
+
+    btnAddRule.addEventListener('click', () => addRuleRow());
+
+    function formatDate(dateStr) {
+        if (!dateStr) return '—';
+        const d = new Date(dateStr.replace(' ', 'T')); 
+        if (isNaN(d.getTime())) return dateStr;
+        
+        const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+        const dia = d.getDate();
+        const mes = meses[d.getMonth()];
+        const anio = d.getFullYear();
+        
+        let horas = d.getHours();
+        let minutos = d.getMinutes().toString().padStart(2, '0');
+        let ampm = horas >= 12 ? 'p.m.' : 'a.m.';
+        horas = horas % 12;
+        horas = horas ? horas : 12; 
+
+        return `${dia} ${mes} ${anio}, ${horas}:${minutos} ${ampm}`;
+    }
+
+    function applySearchFilter() {
+        const term = searchInput.value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        const allKeys = Object.keys(marcadoresObj);
+
+        filteredKeys = allKeys.filter(key => {
+            const item = marcadoresObj[key];
+            const searchableText = `${key} ${item.label} ${item.tipo} ${item.archivo} ${item.filtro_col || ''} ${item.filtro_val || ''}`
+                .toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            return searchableText.includes(term);
+        });
+
+        currentPage = 1;
+        renderTable();
+    }
+
+    searchInput.addEventListener('input', applySearchFilter);
+    
+    itemsPerPageSelect.addEventListener('change', (e) => {
+        itemsPerPage = e.target.value === 'all' ? 'all' : parseInt(e.target.value, 10);
+        currentPage = 1;
+        renderTable();
+    });
+
+    function renderTable() {
+        tbody.innerHTML = '';
+        
+        const totalItems = filteredKeys.length;
+        let totalPages = 1;
+        let keysToRender = filteredKeys;
+
+        if (itemsPerPage !== 'all') {
+            totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
+            if (currentPage > totalPages) currentPage = totalPages;
+            
+            const start = (currentPage - 1) * itemsPerPage;
+            const end = start + itemsPerPage;
+            keysToRender = filteredKeys.slice(start, end);
+        }
+
+        if (keysToRender.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 20px; color:#8c8f94;">No se encontraron marcadores con los criterios de búsqueda especificados.</td></tr>`;
+        } else {
+            keysToRender.forEach(key => {
+                const item = marcadoresObj[key];
+                const isCore = item.is_core === true;
+                const vis = item.visibilidad || 'publico'; 
+                const badgeType = item.tipo === 'posicion' ? 'neutral' : 'warning';
+                const badgeLabel = item.tipo === 'posicion' ? '📍 Posición' : '🔴 Espectro';
+                const coreBadge = isCore ? '<span class="siarhe-badge brand" style="margin-left:5px;"><span class="dashicons dashicons-lock" style="font-size:12px;width:12px;height:12px;margin-top:2px;"></span> Nativo</span>' : '';
+                const autorOriginal = isCore ? 'Sistema' : (item.created_by || item.last_edited_by || 'Desconocido');
+                const fechaOriginal = isCore ? 'Integrado en el código' : (item.created_at || item.last_edited_at || '');
+                
+                let auditHtml = `
+                    <div style="margin-bottom: 8px; line-height: 1.3;">
+                        <span style="font-size:10px; font-weight:bold; color:#94a3b8; text-transform:uppercase;">Creado por:</span><br>
+                        <span style="font-size:12px; color:#0f172a; font-weight:500;">${autorOriginal}</span><br>
+                        <span style="color:#64748b; font-size:11px;">${formatDate(fechaOriginal)}</span>
+                    </div>
+                `;
+
+                if (!isCore && item.last_edited_by && item.last_edited_at !== item.created_at) {
+                    auditHtml += `
+                        <div style="line-height: 1.3; border-top: 1px dashed #e2e8f0; padding-top: 6px;">
+                            <span style="font-size:10px; font-weight:bold; color:#0ea5e9; text-transform:uppercase;">Última edición:</span><br>
+                            <span style="font-size:12px; color:#0f172a; font-weight:500;">${item.last_edited_by}</span><br>
+                            <span style="color:#64748b; font-size:11px;">${formatDate(item.last_edited_at)}</span>
+                        </div>
+                    `;
+                }
+
+                const btnDelete = isCore 
+                    ? `<span class="dashicons dashicons-lock" style="color:#ccc; margin-left:10px;" title="Los marcadores nativos no se pueden eliminar"></span>` 
+                    : `<button type="button" class="button button-small button-link-delete btn-delete-mk" data-key="${key}" title="Eliminar marcador"><span class="dashicons dashicons-trash" style="color:#d63638;"></span></button>`;
+                    
+                let eyeIcon = 'dashicons-visibility';
+                let eyeColor = '#007cba';
+                let eyeTitle = 'Público: Visible para todos';
+                if (vis === 'registrados') { eyeIcon = 'dashicons-admin-users'; eyeColor = '#e68a00'; eyeTitle = 'Privado: Solo usuarios registrados'; }
+                if (vis === 'oculto') { eyeIcon = 'dashicons-hidden'; eyeColor = '#8c8f94'; eyeTitle = 'Oculto: No se mostrará en frontend'; }
+
+                let fuenteHtml = `<strong>📄 ${item.archivo || '—'}</strong>`;
+                if (item.filtro_col && item.filtro_val) {
+                    fuenteHtml += `<br><small style="color:#0A66C2;">Filtro: ${item.filtro_col} = ${item.filtro_val}</small>`;
+                }
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td data-label="Clave" data-mobile-role="primary">
+                        <strong style="color:#2271b1; font-family:monospace;">${key}</strong> ${coreBadge}
+                    </td>
+                    <td data-label="Etiqueta" data-mobile-role="secondary">
+                        <strong>${item.label}</strong>
+                    </td>
+                    <td data-label="Tipo">
+                        <span class="siarhe-badge ${badgeType}">${badgeLabel}</span>
+                    </td>
+                    <td data-label="Fuente CSV">
+                        ${fuenteHtml}
+                    </td>
+                    <td data-label="Auditoría">
+                        ${auditHtml}
+                    </td>
+                    <td data-label="Acciones">
+                        <button type="button" class="button button-small btn-toggle-vis-mk" data-key="${key}" title="${eyeTitle}">
+                            <span class="dashicons ${eyeIcon}" style="color:${eyeColor};"></span>
+                        </button>
+                        <button type="button" class="button button-small btn-edit-mk" data-key="${key}" title="Modificar parámetros">
+                            <span class="dashicons dashicons-edit"></span>
+                        </button>
+                        ${btnDelete}
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        updatePaginationUI(totalItems, keysToRender.length, totalPages);
+        attachEvents();
+    }
+
+    function updatePaginationUI(totalItems, currentItemsCount, totalPages) {
+        if (totalItems === 0) {
+            countDisplay.innerHTML = 'No hay registros para mostrar.';
+            paginationControls.innerHTML = '';
+            return;
+        }
+
+        let startRange = 1;
+        let endRange = totalItems;
+
+        if (itemsPerPage !== 'all') {
+            startRange = ((currentPage - 1) * itemsPerPage) + 1;
+            endRange = startRange + currentItemsCount - 1;
+        }
+
+        countDisplay.innerHTML = `Mostrando del <strong>${startRange}</strong> al <strong>${endRange}</strong> de <strong>${totalItems}</strong> registros`;
+
+        paginationControls.innerHTML = '';
+        if (totalPages <= 1) return;
+
+        const btnPrev = document.createElement('a');
+        btnPrev.className = `siarhe-page-btn ${currentPage === 1 ? 'disabled' : ''}`;
+        btnPrev.innerHTML = '« Ant';
+        btnPrev.addEventListener('click', (e) => { e.preventDefault(); if(currentPage > 1) { currentPage--; renderTable(); } });
+        paginationControls.appendChild(btnPrev);
+
+        let startPage = Math.max(1, currentPage - 2);
+        let endPage = Math.min(totalPages, currentPage + 2);
+
+        if (currentPage <= 2) endPage = Math.min(totalPages, 5);
+        if (currentPage >= totalPages - 1) startPage = Math.max(1, totalPages - 4);
+
+        if (startPage > 1) {
+            const btnFirst = document.createElement('a');
+            btnFirst.className = 'siarhe-page-btn'; btnFirst.innerHTML = '1';
+            btnFirst.addEventListener('click', (e) => { e.preventDefault(); currentPage = 1; renderTable(); });
+            paginationControls.appendChild(btnFirst);
+            if (startPage > 2) paginationControls.insertAdjacentHTML('beforeend', '<span style="color:#8c8f94;">...</span>');
+        }
+
+        for (let i = startPage; i <= endPage; i++) {
+            const btnP = document.createElement('a');
+            btnP.className = `siarhe-page-btn ${i === currentPage ? 'active' : ''}`;
+            btnP.innerHTML = i;
+            btnP.addEventListener('click', (e) => { e.preventDefault(); currentPage = i; renderTable(); });
+            paginationControls.appendChild(btnP);
+        }
+
+        if (endPage < totalPages) {
+            if (endPage < totalPages - 1) paginationControls.insertAdjacentHTML('beforeend', '<span style="color:#8c8f94;">...</span>');
+            const btnLast = document.createElement('a');
+            btnLast.className = 'siarhe-page-btn'; btnLast.innerHTML = totalPages;
+            btnLast.addEventListener('click', (e) => { e.preventDefault(); currentPage = totalPages; renderTable(); });
+            paginationControls.appendChild(btnLast);
+        }
+
+        const btnNext = document.createElement('a');
+        btnNext.className = `siarhe-page-btn ${currentPage === totalPages ? 'disabled' : ''}`;
+        btnNext.innerHTML = 'Sig »';
+        btnNext.addEventListener('click', (e) => { e.preventDefault(); if(currentPage < totalPages) { currentPage++; renderTable(); } });
+        paginationControls.appendChild(btnNext);
+    }
+
+    function attachEvents() {
+        document.querySelectorAll('#siarhe-marcadores-table tbody tr').forEach(row => {
+            row.addEventListener('click', function(e) {
+                if (window.innerWidth > 767) return;
+                if (e.target.closest('button') || e.target.closest('a') || e.target.closest('input')) return;
+                this.classList.toggle('is-open');
+            });
+        });
+
+        document.querySelectorAll('.btn-toggle-vis-mk').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const key = this.getAttribute('data-key');
+                const currVis = marcadoresObj[key].visibilidad || 'publico';
+                let nextVis = 'publico';
+                if (currVis === 'publico') nextVis = 'registrados';
+                else if (currVis === 'registrados') nextVis = 'oculto';
+                marcadoresObj[key].visibilidad = nextVis;
+                
+                marcadoresObj[key].last_edited_by = currentUser;
+                marcadoresObj[key].last_edited_at = currentTime;
+
+                updateHiddenInput();
+                applySearchFilter();
+            });
+        });
+
+        document.querySelectorAll('.btn-delete-mk').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const key = this.getAttribute('data-key');
+                if (confirm(`¿Eliminar la configuración del marcador "${key}"? (El archivo CSV no se borrará)`)) {
+                    delete marcadoresObj[key];
+                    updateHiddenInput();
+                    applySearchFilter();
+                }
+            });
+        });
+
+        document.querySelectorAll('.btn-edit-mk').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                openModal(this.getAttribute('data-key'));
+            });
+        });
+    }
+
+    function openModal(key = null) {
+        const isNew = key === null;
+        const item = isNew ? { 
+            label: '', tipo: 'posicion', archivo: '', 
+            filtro_col: '', filtro_val: '', espectro_pair: '', espectro_calc: 'absoluto', espectro_col: '', 
+            agrupar_col: '', reglas_tooltip: [], resumen_geo: false,
+            visibilidad: 'publico', is_core: false,
+            created_by: currentUser, created_at: currentTime 
+        } : marcadoresObj[key];
+
+        document.getElementById('modal-mk-title').textContent = isNew ? 'Añadir Nuevo Marcador' : 'Editar Marcador';
+        document.getElementById('modal-mk-original-key').value = isNew ? '' : key;
+        document.getElementById('modal-mk-is-core').value = item.is_core ? '1' : '0';
+        
+        document.getElementById('modal-mk-created-by').value = item.created_by || item.last_edited_by || currentUser;
+        document.getElementById('modal-mk-created-at').value = item.created_at || item.last_edited_at || currentTime;
+
+        const keyInput = document.getElementById('modal-mk-key');
+        const archivoInput = document.getElementById('modal-mk-archivo');
+        const notice = document.getElementById('modal-mk-core-notice');
+
+        keyInput.value = isNew ? '' : key;
+        document.getElementById('modal-mk-label').value = item.label || '';
+        tipoSelect.value = item.tipo || 'posicion';
+        archivoInput.value = item.archivo || '';
+        document.getElementById('modal-mk-filtro-col').value = item.filtro_col || '';
+        document.getElementById('modal-mk-filtro-val').value = item.filtro_val || '';
+        document.getElementById('modal-mk-espectro-pair').value = item.espectro_pair || '';
+        document.getElementById('modal-mk-espectro-calc').value = item.espectro_calc || 'absoluto';
+        document.getElementById('modal-mk-espectro-col').value = item.espectro_col || '';
+        document.getElementById('modal-mk-visibilidad').value = item.visibilidad || 'publico';
+        
+        document.getElementById('modal-mk-agrupar-col').value = item.agrupar_col || '';
+        renderRules(item.reglas_tooltip || []);
+        
+        document.getElementById('modal-mk-resumen-geo').checked = item.resumen_geo === true;
+
+        tipoSelect.dispatchEvent(new Event('change'));
+
+        if (item.is_core) {
+            keyInput.readOnly = true; keyInput.style.background = '#f0f0f1';
+            archivoInput.disabled = true; archivoInput.style.background = '#f0f0f1';
+            notice.style.display = 'block';
+        } else {
+            keyInput.readOnly = false; keyInput.style.background = '#fff';
+            archivoInput.disabled = false; archivoInput.style.background = '#fff';
+            notice.style.display = 'none';
+        }
+
+        modal.style.display = 'block';
+    }
+
+    document.getElementById('close-mk-modal').addEventListener('click', () => { modal.style.display = 'none'; });
+    document.getElementById('btn-add-marcador').addEventListener('click', () => openModal(null));
+
+    document.getElementById('save-mk-btn').addEventListener('click', () => {
+        const originalKey = document.getElementById('modal-mk-original-key').value;
+        const newKey = document.getElementById('modal-mk-key').value.trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+        const isCore = document.getElementById('modal-mk-is-core').value === '1';
+
+        if (!newKey) { alert('La clave es obligatoria.'); return; }
+        
+        if (!originalKey && marcadoresObj.hasOwnProperty(newKey)) {
+            alert(`⚠️ ALERTA DE SEGURIDAD: La clave "${newKey}" ya existe en el sistema.`);
+            return; 
+        }
+
+        if (originalKey && originalKey !== newKey && marcadoresObj.hasOwnProperty(newKey)) {
+            alert(`⚠️ ALERTA DE SEGURIDAD: No puedes renombrar la clave a "${newKey}" porque ya está en uso.`);
+            return; 
+        }
+        
+        const archivo = document.getElementById('modal-mk-archivo');
+        const archivoVal = isCore && marcadoresObj[originalKey] ? marcadoresObj[originalKey].archivo : archivo.value;
+
+        if (!archivoVal) { alert('Debe seleccionar un archivo fuente CSV.'); return; }
+
+        if (!isCore && originalKey && originalKey !== newKey) {
+            delete marcadoresObj[originalKey];
+        }
+
+        const collectedRules = [];
+        document.querySelectorAll('.siarhe-rule-row').forEach(row => {
+            const label = row.querySelector('.rule-label').value.trim();
+            const col = row.querySelector('.rule-col').value.trim();
+            const val = row.querySelector('.rule-val').value.trim();
+            if (label && col && val) {
+                collectedRules.push({ label, col, val });
+            }
+        });
+
+        const isResumenGeo = document.getElementById('modal-mk-resumen-geo').checked;
+        
+        const originalCreator = document.getElementById('modal-mk-created-by').value;
+        const originalCreatedAt = document.getElementById('modal-mk-created-at').value;
+
+        marcadoresObj[newKey] = {
+            label: document.getElementById('modal-mk-label').value.trim(),
+            tipo: tipoSelect.value,
+            archivo: archivoVal,
+            filtro_col: document.getElementById('modal-mk-filtro-col').value.trim(),
+            filtro_val: document.getElementById('modal-mk-filtro-val').value.trim(),
+            espectro_pair: document.getElementById('modal-mk-espectro-pair').value.trim(), 
+            espectro_calc: document.getElementById('modal-mk-espectro-calc').value,
+            espectro_col: document.getElementById('modal-mk-espectro-col').value.trim(),
+            agrupar_col: document.getElementById('modal-mk-agrupar-col').value.trim(), 
+            reglas_tooltip: collectedRules, 
+            resumen_geo: isResumenGeo, 
+            visibilidad: document.getElementById('modal-mk-visibilidad').value,
+            is_core: isCore,
+            created_by: originalCreator,    
+            created_at: originalCreatedAt,
+            last_edited_by: currentUser,    
+            last_edited_at: currentTime
+        };
+
+        updateHiddenInput();
+        applySearchFilter();
+        modal.style.display = 'none';
+    });
+
+    document.getElementById('btn-reset-marcadores').addEventListener('click', function() {
+        if (confirm('⚠️ PRECAUCIÓN: Se restaurarán los marcadores iniciales. ¿Confirmar?')) {
+            marcadoresObj = JSON.parse(defaultJson);
+            updateHiddenInput();
+            this.innerHTML = '<span class="spinner is-active" style="float:none; margin:0 5px 0 0;"></span> Procesando...';
+            this.disabled = true;
+            const form = document.querySelector('form[action="options.php"]');
+            if (form) HTMLFormElement.prototype.submit.call(form);
+        }
+    });
+
+    function updateHiddenInput() {
+        inputJson.value = JSON.stringify(marcadoresObj);
+        
+        const btnSubmit = document.querySelector('input[type="submit"]#submit');
+        if (btnSubmit) {
+            btnSubmit.removeAttribute('disabled');
+            btnSubmit.classList.remove('disabled');
+            btnSubmit.style.boxShadow = '0 0 0 4px rgba(0, 115, 170, 0.4)';
+            btnSubmit.style.transform = 'scale(1.05)';
+            btnSubmit.style.transition = 'all 0.3s ease';
+            setTimeout(() => { btnSubmit.style.transform = 'scale(1)'; }, 300);
+        }
+        
+        if (!document.getElementById('siarhe-save-notice')) {
+            document.querySelector('.wp-header-end').insertAdjacentHTML('afterend', '<div id="siarhe-save-notice" class="notice notice-warning"><p>⚠️ <strong>Atención:</strong> Existen cambios pendientes en la memoria temporal. Haz clic en <strong>"Guardar Configuración"</strong>.</p></div>');
+        }
+    }
+
+    applySearchFilter();
+});
+</script>

@@ -1,14 +1,17 @@
-<?php 
+<?php // /admin/partials/siarhe-settings.php
 if ( ! defined( 'ABSPATH' ) ) exit; 
 
-// 1. Obtener pestaña actual (por defecto 'enlaces')
-$active_tab = isset( $_GET['tab'] ) ? sanitize_key( $_GET['tab'] ) : 'enlaces';
+// 1. Obtener pestaña actual (por defecto 'Tema Admin')
+$active_tab = isset( $_GET['tab'] ) ? sanitize_key( $_GET['tab'] ) : 'tema';
 
 // 2. Definir qué grupo de opciones se guarda en cada pestaña
 // Esto debe coincidir con lo que registramos en class-siarhe-admin.php
 $option_group = 'siarhe_links_group'; // Default
 if ( $active_tab == 'tema' ) $option_group = 'siarhe_theme_group';
 if ( $active_tab == 'mapa' ) $option_group = 'siarhe_map_group';
+if ( $active_tab == 'tooltip' ) $option_group = 'siarhe_tooltip_group'; 
+if ( $active_tab == 'metricas' ) $option_group = 'siarhe_metricas_group'; 
+if ( $active_tab == 'marcadores' ) $option_group = 'siarhe_marcadores_group'; // 🌟 NUEVO
 ?>
 
 <div class="wrap">
@@ -27,6 +30,12 @@ if ( $active_tab == 'mapa' ) $option_group = 'siarhe_map_group';
         </a>
         <a href="?page=siarhe-settings&tab=tooltip" class="nav-tab <?php echo $active_tab == 'tooltip' ? 'nav-tab-active' : ''; ?>">
             <span class="dashicons dashicons-info"></span> Tooltips
+        </a>
+        <a href="?page=siarhe-settings&tab=metricas" class="nav-tab <?php echo $active_tab == 'metricas' ? 'nav-tab-active' : ''; ?>">
+            <span class="dashicons dashicons-chart-bar"></span> Métricas (CSV)
+        </a>
+        <a href="?page=siarhe-settings&tab=marcadores" class="nav-tab <?php echo $active_tab == 'marcadores' ? 'nav-tab-active' : ''; ?>">
+            <span class="dashicons dashicons-location"></span> Marcadores (CSV)
         </a>
     </nav>
 

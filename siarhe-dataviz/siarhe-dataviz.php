@@ -1,8 +1,8 @@
-<?php
+<?php // siarhe-dataviz.php
 /**
  * Plugin Name: SIARHE Data Visualization Engine
  * Description: Sistema modular de visualización de datos de enfermería con soporte SQL y GeoJSON.
- * Version: 0.3.45
+ * Version: 0.4.99
  * Author: Juan Carlos de la Cruz Eligio | @enfcarloseligio
  * Text Domain: siarhe-dataviz
  */
@@ -10,7 +10,7 @@
 if ( ! defined( 'ABSPATH' ) ) exit;
 
 // 1. Definición de Constantes Básicas
-define( 'SIARHE_VERSION', '0.3.45' );
+define( 'SIARHE_VERSION', '0.4.99' );
 define( 'SIARHE_PATH', plugin_dir_path( __FILE__ ) );
 define( 'SIARHE_URL', plugin_dir_url( __FILE__ ) );
 
@@ -35,7 +35,7 @@ function siarhe_init_plugin() {
     $plugin_admin = new Siarhe_Admin();
     $plugin_admin->init();
 
-    // --- NUEVO: Iniciar Shortcodes (Frontend) ---
+    // --- Iniciar Shortcodes (Frontend) ---
     $plugin_shortcodes = new Siarhe_Shortcodes();
     $plugin_shortcodes->init();
 }

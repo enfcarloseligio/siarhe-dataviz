@@ -1,4 +1,4 @@
-<?php
+<?php // /admin/partials/upload-tabs/tab-geojson.php
 if ( ! defined( 'ABSPATH' ) ) exit;
 
 // 1. Obtener Entidades (Helper Centralizado)
@@ -17,15 +17,31 @@ foreach ($existing_files as $file) {
     $files_by_slug[$file->entidad_slug] = $file;
 }
 
+// Directorio base para comprobaciones físicas
+$upload_base_dir = defined('SIARHE_UPLOAD_DIR') ? SIARHE_UPLOAD_DIR : wp_upload_dir()['basedir'] . '/siarhe-data/';
+
 // Mensajes de estado
 if ( isset($_GET['status']) ) {
     if ( $_GET['status'] == 'success' ) echo '<div class="notice notice-success is-dismissible"><p>Mapa GeoJSON cargado correctamente.</p></div>';
     if ( $_GET['status'] == 'updated' ) echo '<div class="notice notice-success is-dismissible"><p>Metadatos del mapa actualizados.</p></div>';
     if ( $_GET['status'] == 'deleted' ) echo '<div class="notice notice-warning is-dismissible"><p>Mapa eliminado correctamente.</p></div>';
 }
+
+// Función auxiliar para mostrar la fecha de modificación con formato estético
+if (!function_exists('format_custom_date')) {
+    function format_custom_date($db_date) {
+        if (!$db_date) return '—';
+        $timestamp = strtotime($db_date);
+        $meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+        $mes = $meses[date('n', $timestamp) - 1];
+        $hora = date('h:i a', $timestamp);
+        $hora = str_replace(['am', 'pm'], ['a.m.', 'p.m.'], $hora);
+        return date('j', $timestamp) . ' ' . $mes . ' ' . date('Y', $timestamp) . ', ' . $hora;
+    }
+}
 ?>
 
-<div class="card" style="max-width: 100%; padding: 20px; margin-bottom: 20px;">
+<div class="card siarhe-upload-card" style="max-width: 100%; padding: 20px; margin-bottom: 20px;">
     <h2>📤 Cargar Mapa GeoJSON</h2>
     
     <div class="notice notice-info inline" style="margin: 10px 0 20px 0;">
@@ -92,8 +108,28 @@ if ( isset($_GET['status']) ) {
     </form>
 </div>
 
-<div class="card" style="max-width: 100%; padding: 0;">
+<div class="card" style="max-width: 100%; padding: 0; overflow: hidden;">
     <h2 style="padding: 15px; margin: 0; border-bottom: 1px solid #eee;">Estado de Mapas GeoJSON</h2>
+    
+    <div class="siarhe-toolbar">
+        <div class="siarhe-table-controls">
+            <label style="font-size: 13px; color: #3c434a;">
+                Mostrar 
+                <select id="siarhe-items-per-page" style="margin: 0 5px; padding: 2px 24px 2px 8px; font-size: 13px; min-height: 28px;">
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                    <option value="all">Todos</option>
+                </select> 
+                registros
+            </label>
+        </div>
+
+        <div class="siarhe-search-box">
+            <span class="dashicons dashicons-search"></span>
+            <input type="text" id="siarhe-search-geojson" placeholder="Buscar entidad, archivo o estado...">
+        </div>
+    </div>
     
     <table id="siarhe-geojson-table" class="siarhe-table">
         <thead>
@@ -103,12 +139,12 @@ if ( isset($_GET['status']) ) {
                 <th style="width: 10%;">Estado</th>
                 <th style="width: 20%;">Archivo del Sistema</th>
                 <th style="width: 10%;">Fecha de Corte</th>
-                <th style="width: 15%;">Última Modificación</th>
+                <th style="width: 15%;">Auditoría</th>
                 <th style="width: 5%;">Tamaño</th>
                 <th style="width: 15%;">Acciones</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody id="siarhe-geojson-tbody">
             <?php 
             $rows = [];
             $upload_base = defined('SIARHE_UPLOAD_DIR') ? SIARHE_UPLOAD_DIR : wp_upload_dir()['basedir'] . '/siarhe-data/';
@@ -143,7 +179,7 @@ if ( isset($_GET['status']) ) {
                 $archivo = $row['archivo']; 
                 $exists = $row['existe_fisico'];
             ?>
-            <tr>
+            <tr class="siarhe-data-row">
                 <td data-label="Entidad" data-mobile-role="primary">
                     <strong><?php echo esc_html($nombre); ?></strong>
                 </td>
@@ -172,10 +208,44 @@ if ( isset($_GET['status']) ) {
                     <?php else : ?>—<?php endif; ?>
                 </td>
 
-                <td data-label="Última Modificación">
-                    <?php if ($exists) : ?>
-                        <?php echo date("d/m/y H:i", filemtime($row['ruta_fisica'])); ?>
-                    <?php else : ?>—<?php endif; ?>
+                <td data-label="Auditoría">
+                    <?php if ($archivo) : 
+                        $autor_original = $archivo->subido_por ?? ($archivo->creado_por ?? ($archivo->registrado_por ?? 'Sistema'));
+                        $fecha_original = $archivo->fecha_subida ?? ($archivo->fecha_creacion ?? ($archivo->fecha_registro ?? $archivo->fecha_modificacion));
+                    ?>
+                        <div style="margin-bottom: 8px; line-height: 1.3;">
+                            <span style="font-size:10px; font-weight:bold; color:#94a3b8; text-transform:uppercase;">Subido por:</span><br>
+                            <span style="font-size:12px; color:#0f172a; font-weight:500;">
+                                <?php echo esc_html($autor_original); ?>
+                            </span><br>
+                            <span style="color:#64748b; font-size:11px;">
+                                <?php echo format_custom_date($fecha_original); ?>
+                            </span>
+                        </div>
+
+                        <?php if (!empty($archivo->fecha_modificacion) && $archivo->fecha_modificacion !== $fecha_original) : ?>
+                            <div style="line-height: 1.3; border-top: 1px dashed #e2e8f0; padding-top: 6px;">
+                                <span style="font-size:10px; font-weight:bold; color:#0ea5e9; text-transform:uppercase;">Última edición:</span><br>
+                                <span style="font-size:12px; color:#0f172a; font-weight:500;">
+                                    <?php echo esc_html($archivo->modificado_por ?: 'Sistema'); ?>
+                                </span><br>
+                                <span style="color:#64748b; font-size:11px;">
+                                    <?php echo format_custom_date($archivo->fecha_modificacion); ?>
+                                </span>
+                            </div>
+                        <?php endif; ?>
+
+                    <?php elseif ($exists) : ?>
+                        <div style="line-height: 1.3;">
+                            <span style="font-size:10px; font-weight:bold; color:#94a3b8; text-transform:uppercase;">Subido por:</span><br>
+                            <span style="font-size:12px; color:#0f172a; font-weight:500;">Sistema (Vía FTP/Cpanel)</span><br>
+                            <span style="color:#64748b; font-size:11px;">
+                                <?php echo format_custom_date(date("Y-m-d H:i:s", filemtime($row['ruta_fisica']))); ?>
+                            </span>
+                        </div>
+                    <?php else : ?>
+                        <span style="color:#cbd5e1;">—</span>
+                    <?php endif; ?>
                 </td>
 
                 <td data-label="Tamaño">
@@ -191,6 +261,7 @@ if ( isset($_GET['status']) ) {
                             <span class="dashicons dashicons-admin-links"></span>
                         </button>
                         
+                        <?php if ($archivo) : ?>
                         <button type="button" class="button button-small edit-meta-btn" 
                                 data-id="<?php echo $archivo->id; ?>" 
                                 data-nombre="<?php echo esc_attr($nombre); ?>" 
@@ -201,23 +272,34 @@ if ( isset($_GET['status']) ) {
                                 title="Editar Info">
                             <span class="dashicons dashicons-edit"></span>
                         </button>
+                        <?php endif; ?>
                         
                         <a href="<?php echo esc_url(SIARHE_UPLOAD_URL . $archivo->ruta_archivo); ?>" target="_blank" class="button button-small" title="Descargar">
                             <span class="dashicons dashicons-download"></span>
                         </a>
 
+                        <?php if ($archivo) : ?>
                         <form method="post" action="<?php echo admin_url('admin-post.php'); ?>" style="display:inline;" onsubmit="return confirm('⚠️ ¿Estás seguro de eliminar este mapa GEOJSON?');">
                             <input type="hidden" name="action" value="siarhe_delete_geojson">
                             <input type="hidden" name="file_id" value="<?php echo $archivo->id; ?>">
                             <?php wp_nonce_field( 'siarhe_delete_nonce_' . $archivo->id ); ?>
                             <button type="submit" class="button button-small button-link-delete" title="Eliminar"><span class="dashicons dashicons-trash" style="color: #a00;"></span></button>
                         </form>
+                        <?php endif; ?>
                     <?php else : ?><span class="description">—</span><?php endif; ?>
                 </td>
             </tr>
             <?php endforeach; ?>
+            <tr id="siarhe-geojson-empty" style="display: none;">
+                <td colspan="8" style="text-align:center; padding: 20px; color:#8c8f94;">No se encontraron resultados para su búsqueda.</td>
+            </tr>
         </tbody>
     </table>
+
+    <div class="siarhe-pagination">
+        <div id="siarhe-geojson-count" style="font-size: 13px; color: #64748b;"></div>
+        <div class="siarhe-page-numbers" id="siarhe-pagination-controls"></div>
+    </div>
 </div>
 
 <div id="siarhe-edit-modal" class="siarhe-modal-overlay">
@@ -247,19 +329,7 @@ if ( isset($_GET['status']) ) {
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     
-    // 1. Acordeón Móvil Restaurado
-    const table = document.getElementById('siarhe-geojson-table');
-    if(table) {
-        table.querySelectorAll('tbody tr').forEach(row => {
-            row.addEventListener('click', function(e) {
-                if (window.innerWidth > 767) return;
-                if (e.target.closest('button') || e.target.closest('a') || e.target.closest('input')) return;
-                this.classList.toggle('is-open');
-            });
-        });
-    }
-
-    // 2. Funcionalidad Modal
+    // 1. Initialization of Modal
     const modal = document.getElementById('siarhe-edit-modal');
     const closeBtn = document.getElementById('close-modal-btn');
     if(modal) {
@@ -276,10 +346,10 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
         closeBtn.addEventListener('click', () => { modal.style.display = 'none'; });
-        window.onclick = function(event) { if (event.target == modal) { modal.style.display = 'none'; } }
+        window.addEventListener('click', function(e) { if (e.target == modal) { modal.style.display = 'none'; } });
     }
     
-    // 3. Copiar URL
+    // 2. Copy URL logic
     document.querySelectorAll('.copy-url-btn').forEach(btn => {
         btn.addEventListener('click', function(e) {
             e.preventDefault(); e.stopPropagation();
@@ -291,5 +361,132 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
     });
+
+    // 3. Pagination and Real-Time Search via CSS Hiding
+    const searchInput = document.getElementById('siarhe-search-geojson');
+    const itemsPerPageSelect = document.getElementById('siarhe-items-per-page');
+    const paginationControls = document.getElementById('siarhe-pagination-controls');
+    const countDisplay = document.getElementById('siarhe-geojson-count');
+    
+    const allRows = Array.from(document.querySelectorAll('.siarhe-data-row'));
+    const emptyRow = document.getElementById('siarhe-geojson-empty');
+
+    let currentPage = 1;
+    let itemsPerPage = 25;
+    let matchedRows = allRows;
+
+    function applySearchFilter() {
+        const term = searchInput.value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        
+        matchedRows = allRows.filter(row => {
+            const text = row.textContent.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            const match = text.includes(term);
+            if (!match) row.style.display = 'none';
+            return match;
+        });
+
+        currentPage = 1;
+        renderPagination();
+    }
+
+    function renderPagination() {
+        const totalItems = matchedRows.length;
+        let totalPages = 1;
+        
+        matchedRows.forEach(row => row.style.display = 'none');
+        emptyRow.style.display = totalItems === 0 ? '' : 'none';
+
+        if (itemsPerPage === 'all') {
+            matchedRows.forEach(row => row.style.display = '');
+        } else {
+            totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
+            if (currentPage > totalPages) currentPage = totalPages;
+            
+            const start = (currentPage - 1) * itemsPerPage;
+            const end = start + itemsPerPage;
+            
+            matchedRows.slice(start, end).forEach(row => {
+                row.style.display = '';
+            });
+        }
+        
+        updatePaginationUI(totalItems, itemsPerPage === 'all' ? totalItems : Math.min(itemsPerPage, totalItems - (currentPage-1)*itemsPerPage), totalPages);
+    }
+
+    function updatePaginationUI(totalItems, currentItemsCount, totalPages) {
+        if (totalItems === 0) {
+            countDisplay.innerHTML = 'No hay registros para mostrar.';
+            paginationControls.innerHTML = '';
+            return;
+        }
+
+        let startRange = 1;
+        let endRange = totalItems;
+
+        if (itemsPerPage !== 'all') {
+            startRange = ((currentPage - 1) * itemsPerPage) + 1;
+            endRange = startRange + currentItemsCount - 1;
+        }
+
+        countDisplay.innerHTML = `Mostrando del <strong>${startRange}</strong> al <strong>${endRange}</strong> de <strong>${totalItems}</strong> registros`;
+
+        paginationControls.innerHTML = '';
+        if (totalPages <= 1) return;
+
+        const btnPrev = document.createElement('a');
+        btnPrev.className = `siarhe-page-btn ${currentPage === 1 ? 'disabled' : ''}`;
+        btnPrev.innerHTML = '« Ant';
+        btnPrev.addEventListener('click', (e) => { e.preventDefault(); if(currentPage > 1) { currentPage--; renderPagination(); } });
+        paginationControls.appendChild(btnPrev);
+
+        let startPage = Math.max(1, currentPage - 2);
+        let endPage = Math.min(totalPages, currentPage + 2);
+
+        if (currentPage <= 2) endPage = Math.min(totalPages, 5);
+        if (currentPage >= totalPages - 1) startPage = Math.max(1, totalPages - 4);
+
+        if (startPage > 1) {
+            const btnFirst = document.createElement('a');
+            btnFirst.className = 'siarhe-page-btn'; btnFirst.innerHTML = '1';
+            btnFirst.addEventListener('click', (e) => { e.preventDefault(); currentPage = 1; renderPagination(); });
+            paginationControls.appendChild(btnFirst);
+            if (startPage > 2) paginationControls.insertAdjacentHTML('beforeend', '<span style="color:#8c8f94;">...</span>');
+        }
+
+        for (let i = startPage; i <= endPage; i++) {
+            const btnP = document.createElement('a');
+            btnP.className = `siarhe-page-btn ${i === currentPage ? 'active' : ''}`;
+            btnP.innerHTML = i;
+            btnP.addEventListener('click', (e) => { e.preventDefault(); currentPage = i; renderPagination(); });
+            paginationControls.appendChild(btnP);
+        }
+
+        if (endPage < totalPages) {
+            if (endPage < totalPages - 1) paginationControls.insertAdjacentHTML('beforeend', '<span style="color:#8c8f94;">...</span>');
+            const btnLast = document.createElement('a');
+            btnLast.className = 'siarhe-page-btn'; btnLast.innerHTML = totalPages;
+            btnLast.addEventListener('click', (e) => { e.preventDefault(); currentPage = totalPages; renderPagination(); });
+            paginationControls.appendChild(btnLast);
+        }
+
+        const btnNext = document.createElement('a');
+        btnNext.className = `siarhe-page-btn ${currentPage === totalPages ? 'disabled' : ''}`;
+        btnNext.innerHTML = 'Sig »';
+        btnNext.addEventListener('click', (e) => { e.preventDefault(); if(currentPage < totalPages) { currentPage++; renderPagination(); } });
+        paginationControls.appendChild(btnNext);
+    }
+
+    if(searchInput) searchInput.addEventListener('input', applySearchFilter);
+    
+    if(itemsPerPageSelect) {
+        itemsPerPageSelect.addEventListener('change', (e) => {
+            itemsPerPage = e.target.value === 'all' ? 'all' : parseInt(e.target.value, 10);
+            currentPage = 1;
+            renderPagination();
+        });
+    }
+
+    // Initialize module
+    applySearchFilter();
 });
 </script>

@@ -1,10 +1,10 @@
-<?php
+<?php // /admin/partials/settings-tabs/tab-mapa.php
 if ( ! defined( 'ABSPATH' ) ) exit;
 
 // 1. Obtener opciones guardadas
 $map_options = get_option( 'siarhe_map_options', [] );
 
-// 2. Valores por defecto (Actualizados con los 4 niveles)
+// 2. Valores por defecto (Actualizados con los 4 niveles y monocromático)
 $defaults = [
     // Mapa (Secuencial 5 pasos)
     'map_c1' => '#eff3ff', // Mínimo
@@ -12,6 +12,10 @@ $defaults = [
     'map_c3' => '#6baed6', // Q2 (50%)
     'map_c4' => '#3182bd', // Q3 (75%)
     'map_c5' => '#08519c', // Máximo
+    
+    // Mapa (Secuencial Monocromático)
+    'mono_min' => '#f0f9ff', // Color más claro
+    'mono_max' => '#0369a1', // Color más oscuro
     
     // Casos Especiales
     'map_zero' => '#d9d9d9', // Valor es 0
@@ -28,26 +32,36 @@ $defaults = [
     'tr_total_txt' => '#000000',
     'border_color' => '#dddddd',
     'border_width' => '1',
-
-    // Marcadores (Clínicas de Especialidad)
-    'm_cateter_shape'  => 'circle', 'm_cateter_fill'   => '#1E5B4F', 'm_cateter_stroke' => '#ffffff',
-    'm_heridas_shape'  => 'square', 'm_heridas_fill'   => '#9B2247', 'm_heridas_stroke' => '#ffffff',
-    
-    // Marcadores (Establecimientos por Nivel)
-    'm_estab1_shape'   => 'circle', 'm_estab1_fill'    => '#4daf4a', 'm_estab1_stroke'  => '#ffffff', // 1er Nivel
-    'm_estab2_shape'   => 'square', 'm_estab2_fill'    => '#377eb8', 'm_estab2_stroke'  => '#ffffff', // 2do Nivel
-    'm_estab3_shape'   => 'star',   'm_estab3_fill'    => '#e41a1c', 'm_estab3_stroke'  => '#ffffff', // 3er Nivel
-    'm_estab6_shape'   => 'cross',  'm_estab6_fill'    => '#984ea3', 'm_estab6_stroke'  => '#ffffff', // No Aplica
 ];
 
 $opts = wp_parse_args( $map_options, $defaults );
+
+// 3. OBTENER MARCADORES DINÁMICOS DESDE LA BD
+$marcadores_json = get_option( 'siarhe_marcadores_config', '' );
+$marcadores = json_decode( wp_unslash( $marcadores_json ), true );
+
+// Fallback por si la BD está vacía al cargar esta pestaña
+if (empty($marcadores)) {
+    $marcadores = [
+        'CATETER' => ['label' => 'Clínicas de catéteres', 'tipo' => 'posicion'], 
+        'HERIDAS' => ['label' => 'Clínicas de heridas', 'tipo' => 'posicion'],
+        'ESTAB_1' => ['label' => 'Establecimientos (1er Nivel)', 'tipo' => 'posicion'], 
+        'ESTAB_2' => ['label' => 'Establecimientos (2do Nivel)', 'tipo' => 'posicion'],
+        'ESTAB_3' => ['label' => 'Establecimientos (3er Nivel)', 'tipo' => 'posicion'], 
+        'ESTAB_6' => ['label' => 'Establecimientos (No Aplica)', 'tipo' => 'posicion']
+    ];
+}
+
+// Colores heredados para que los nativos no pierdan su diseño original si no se han guardado
+$legacy_colors = [ 'cateter' => '#1E5B4F', 'heridas' => '#9B2247', 'estab_1' => '#4daf4a', 'estab_2' => '#377eb8', 'estab_3' => '#e41a1c', 'estab_6' => '#984ea3' ];
+$legacy_shapes = [ 'cateter' => 'circle', 'heridas' => 'square', 'estab_1' => 'circle', 'estab_2' => 'square', 'estab_3' => 'star', 'estab_6' => 'cross' ];
 ?>
 
 <style>
     .siarhe-admin-card { padding: 20px; max-width: 100%; box-sizing: border-box; background: #fff; border: 1px solid #ccd0d4; box-shadow: 0 1px 1px rgba(0,0,0,.04); }
     .siarhe-flex-row { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-end; }
     
-    /* 🌟 Fila especial para marcadores */
+    /* Fila especial para marcadores */
     .siarhe-marker-row { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; border-bottom: 1px dashed #eee; padding-bottom: 15px; margin-bottom: 15px; }
     .siarhe-marker-row:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
 
@@ -60,6 +74,11 @@ $opts = wp_parse_args( $map_options, $defaults );
         display: flex; flex-direction: column; align-items: center; justify-content: center;
         min-width: 80px; height: 75px; box-sizing: border-box;
     }
+
+    /* Insignias para clasificar el tipo de marcador */
+    .siarhe-badge { padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; display: inline-block; border: 1px solid transparent; }
+    .siarhe-badge.neutral { background: #f0f0f1; color: #3c434a; border-color: #c3c4c7; }
+    .siarhe-badge.espectro { background: #fef3c7; color: #92400e; border-color: #fde68a; }
     
     @media (max-width: 782px) {
         .siarhe-admin-card .form-table th { display: block; width: 100%; padding-bottom: 5px; }
@@ -74,7 +93,7 @@ $opts = wp_parse_args( $map_options, $defaults );
     }
 </style>
 
-<div class="siarhe-admin-card">
+<div class="siarhe-admin-card siarhe-upload-card">
     <h2>🎨 Personalización Visual (Frontend)</h2>
     <p>Define los colores que verán los usuarios en los mapas y tablas del sitio web.</p>
 
@@ -82,7 +101,7 @@ $opts = wp_parse_args( $map_options, $defaults );
     
     <table class="form-table" role="presentation">
         <tr>
-            <th scope="row">Gradiente (Valores > 0)</th>
+            <th scope="row">Gradiente Cuartiles (Valores > 0)</th>
             <td>
                 <div class="siarhe-grad-row">
                     <div class="siarhe-color-box"><input type="text" name="siarhe_map_options[map_c1]" value="<?php echo esc_attr($opts['map_c1']); ?>" class="siarhe-color-field" data-alpha="true"><p class="description"><small>Mínimo</small></p></div>
@@ -97,151 +116,31 @@ $opts = wp_parse_args( $map_options, $defaults );
                 </div>
             </td>
         </tr>
+        
+        <tr>
+            <th scope="row">Gradiente Monocromático</th>
+            <td>
+                <p class="description" style="margin-top:0; margin-bottom:10px;">Esta escala se usa cuando el usuario activa la opción de ver el mapa sin cortes de cuartiles (escala lineal suave).</p>
+                <div class="siarhe-grad-row">
+                    <div class="siarhe-color-box">
+                        <input type="text" name="siarhe_map_options[mono_min]" value="<?php echo esc_attr($opts['mono_min']); ?>" class="siarhe-color-field">
+                        <p class="description"><small>Color Claro (Mínimo)</small></p>
+                    </div>
+                    <span class="dashicons dashicons-arrow-right-alt" style="color:#aaa;"></span>
+                    <div class="siarhe-color-box">
+                        <input type="text" name="siarhe_map_options[mono_max]" value="<?php echo esc_attr($opts['mono_max']); ?>" class="siarhe-color-field">
+                        <p class="description"><small>Color Oscuro (Máximo)</small></p>
+                    </div>
+                </div>
+            </td>
+        </tr>
+
         <tr>
             <th scope="row">Casos Especiales</th>
             <td>
                 <div class="siarhe-flex-row">
-                    <div><label><strong>Valor 0 (Gris)</strong></label><br><input type="text" name="siarhe_map_options[map_zero]" value="<?php echo esc_attr($opts['map_zero']); ?>" class="siarhe-color-field"></div>
-                    <div><label><strong>Sin Datos (Negro)</strong></label><br><input type="text" name="siarhe_map_options[map_null]" value="<?php echo esc_attr($opts['map_null']); ?>" class="siarhe-color-field"></div>
-                </div>
-            </td>
-        </tr>
-    </table>
-
-    <h3 class="siarhe-section-title" style="margin-top: 40px; border-bottom: 1px solid #eee; padding-bottom: 10px;">📍 Estilos de Marcadores (Clínicas y Unidades)</h3>
-    
-    <table class="form-table">
-        <tr>
-            <th scope="row">Clínicas de Catéteres</th>
-            <td>
-                <div class="siarhe-marker-row" style="border-bottom:none; margin-bottom:0; padding-bottom:0;">
-                    <div class="siarhe-preview-box">
-                        <label style="font-size:10px; color:#888; margin-bottom:5px;">Vista Previa</label>
-                        <svg id="preview-cateter" width="30" height="30" viewBox="0 0 30 30"></svg>
-                    </div>
-                    <div>
-                        <label>Forma:</label><br>
-                        <select name="siarhe_map_options[m_cateter_shape]" id="m_cateter_shape">
-                            <option value="circle" <?php selected($opts['m_cateter_shape'], 'circle'); ?>>Círculo</option>
-                            <option value="square" <?php selected($opts['m_cateter_shape'], 'square'); ?>>Cuadrado</option>
-                            <option value="triangle" <?php selected($opts['m_cateter_shape'], 'triangle'); ?>>Triángulo</option>
-                            <option value="diamond" <?php selected($opts['m_cateter_shape'], 'diamond'); ?>>Rombo</option>
-                            <option value="star" <?php selected($opts['m_cateter_shape'], 'star'); ?>>Estrella</option>
-                            <option value="cross" <?php selected($opts['m_cateter_shape'], 'cross'); ?>>Cruz</option>
-                        </select>
-                    </div>
-                    <div><label>Relleno:</label><br><input type="text" name="siarhe_map_options[m_cateter_fill]" id="m_cateter_fill" value="<?php echo esc_attr($opts['m_cateter_fill']); ?>" class="siarhe-color-field"></div>
-                    <div><label>Borde:</label><br><input type="text" name="siarhe_map_options[m_cateter_stroke]" id="m_cateter_stroke" value="<?php echo esc_attr($opts['m_cateter_stroke']); ?>" class="siarhe-color-field"></div>
-                </div>
-            </td>
-        </tr>
-        
-        <tr>
-            <th scope="row">Clínicas de Heridas</th>
-            <td>
-                <div class="siarhe-marker-row" style="border-bottom:none; margin-bottom:0; padding-bottom:0;">
-                    <div class="siarhe-preview-box">
-                        <label style="font-size:10px; color:#888; margin-bottom:5px;">Vista Previa</label>
-                        <svg id="preview-heridas" width="30" height="30" viewBox="0 0 30 30"></svg>
-                    </div>
-                    <div>
-                        <label>Forma:</label><br>
-                        <select name="siarhe_map_options[m_heridas_shape]" id="m_heridas_shape">
-                            <option value="circle" <?php selected($opts['m_heridas_shape'], 'circle'); ?>>Círculo</option>
-                            <option value="square" <?php selected($opts['m_heridas_shape'], 'square'); ?>>Cuadrado</option>
-                            <option value="triangle" <?php selected($opts['m_heridas_shape'], 'triangle'); ?>>Triángulo</option>
-                            <option value="diamond" <?php selected($opts['m_heridas_shape'], 'diamond'); ?>>Rombo</option>
-                            <option value="star" <?php selected($opts['m_heridas_shape'], 'star'); ?>>Estrella</option>
-                            <option value="cross" <?php selected($opts['m_heridas_shape'], 'cross'); ?>>Cruz</option>
-                        </select>
-                    </div>
-                    <div><label>Relleno:</label><br><input type="text" name="siarhe_map_options[m_heridas_fill]" id="m_heridas_fill" value="<?php echo esc_attr($opts['m_heridas_fill']); ?>" class="siarhe-color-field"></div>
-                    <div><label>Borde:</label><br><input type="text" name="siarhe_map_options[m_heridas_stroke]" id="m_heridas_stroke" value="<?php echo esc_attr($opts['m_heridas_stroke']); ?>" class="siarhe-color-field"></div>
-                </div>
-            </td>
-        </tr>
-
-        <tr>
-            <th scope="row">Establecimientos de Salud</th>
-            <td>
-                <div class="siarhe-marker-row">
-                    <div class="siarhe-preview-box">
-                        <label style="font-size:10px; color:#888; margin-bottom:5px;">1er Nivel</label>
-                        <svg id="preview-estab1" width="30" height="30" viewBox="0 0 30 30"></svg>
-                    </div>
-                    <div>
-                        <label>Forma:</label><br>
-                        <select name="siarhe_map_options[m_estab1_shape]" id="m_estab1_shape">
-                            <option value="circle" <?php selected($opts['m_estab1_shape'], 'circle'); ?>>Círculo</option>
-                            <option value="square" <?php selected($opts['m_estab1_shape'], 'square'); ?>>Cuadrado</option>
-                            <option value="triangle" <?php selected($opts['m_estab1_shape'], 'triangle'); ?>>Triángulo</option>
-                            <option value="diamond" <?php selected($opts['m_estab1_shape'], 'diamond'); ?>>Rombo</option>
-                            <option value="star" <?php selected($opts['m_estab1_shape'], 'star'); ?>>Estrella</option>
-                            <option value="cross" <?php selected($opts['m_estab1_shape'], 'cross'); ?>>Cruz</option>
-                        </select>
-                    </div>
-                    <div><label>Relleno:</label><br><input type="text" name="siarhe_map_options[m_estab1_fill]" id="m_estab1_fill" value="<?php echo esc_attr($opts['m_estab1_fill']); ?>" class="siarhe-color-field"></div>
-                    <div><label>Borde:</label><br><input type="text" name="siarhe_map_options[m_estab1_stroke]" id="m_estab1_stroke" value="<?php echo esc_attr($opts['m_estab1_stroke']); ?>" class="siarhe-color-field"></div>
-                </div>
-                
-                <div class="siarhe-marker-row">
-                    <div class="siarhe-preview-box">
-                        <label style="font-size:10px; color:#888; margin-bottom:5px;">2do Nivel</label>
-                        <svg id="preview-estab2" width="30" height="30" viewBox="0 0 30 30"></svg>
-                    </div>
-                    <div>
-                        <label>Forma:</label><br>
-                        <select name="siarhe_map_options[m_estab2_shape]" id="m_estab2_shape">
-                            <option value="circle" <?php selected($opts['m_estab2_shape'], 'circle'); ?>>Círculo</option>
-                            <option value="square" <?php selected($opts['m_estab2_shape'], 'square'); ?>>Cuadrado</option>
-                            <option value="triangle" <?php selected($opts['m_estab2_shape'], 'triangle'); ?>>Triángulo</option>
-                            <option value="diamond" <?php selected($opts['m_estab2_shape'], 'diamond'); ?>>Rombo</option>
-                            <option value="star" <?php selected($opts['m_estab2_shape'], 'star'); ?>>Estrella</option>
-                            <option value="cross" <?php selected($opts['m_estab2_shape'], 'cross'); ?>>Cruz</option>
-                        </select>
-                    </div>
-                    <div><label>Relleno:</label><br><input type="text" name="siarhe_map_options[m_estab2_fill]" id="m_estab2_fill" value="<?php echo esc_attr($opts['m_estab2_fill']); ?>" class="siarhe-color-field"></div>
-                    <div><label>Borde:</label><br><input type="text" name="siarhe_map_options[m_estab2_stroke]" id="m_estab2_stroke" value="<?php echo esc_attr($opts['m_estab2_stroke']); ?>" class="siarhe-color-field"></div>
-                </div>
-
-                <div class="siarhe-marker-row">
-                    <div class="siarhe-preview-box">
-                        <label style="font-size:10px; color:#888; margin-bottom:5px;">3er Nivel</label>
-                        <svg id="preview-estab3" width="30" height="30" viewBox="0 0 30 30"></svg>
-                    </div>
-                    <div>
-                        <label>Forma:</label><br>
-                        <select name="siarhe_map_options[m_estab3_shape]" id="m_estab3_shape">
-                            <option value="circle" <?php selected($opts['m_estab3_shape'], 'circle'); ?>>Círculo</option>
-                            <option value="square" <?php selected($opts['m_estab3_shape'], 'square'); ?>>Cuadrado</option>
-                            <option value="triangle" <?php selected($opts['m_estab3_shape'], 'triangle'); ?>>Triángulo</option>
-                            <option value="diamond" <?php selected($opts['m_estab3_shape'], 'diamond'); ?>>Rombo</option>
-                            <option value="star" <?php selected($opts['m_estab3_shape'], 'star'); ?>>Estrella</option>
-                            <option value="cross" <?php selected($opts['m_estab3_shape'], 'cross'); ?>>Cruz</option>
-                        </select>
-                    </div>
-                    <div><label>Relleno:</label><br><input type="text" name="siarhe_map_options[m_estab3_fill]" id="m_estab3_fill" value="<?php echo esc_attr($opts['m_estab3_fill']); ?>" class="siarhe-color-field"></div>
-                    <div><label>Borde:</label><br><input type="text" name="siarhe_map_options[m_estab3_stroke]" id="m_estab3_stroke" value="<?php echo esc_attr($opts['m_estab3_stroke']); ?>" class="siarhe-color-field"></div>
-                </div>
-
-                <div class="siarhe-marker-row" style="border-bottom:none; margin-bottom:0; padding-bottom:0;">
-                    <div class="siarhe-preview-box">
-                        <label style="font-size:10px; color:#888; margin-bottom:5px;">No Aplica</label>
-                        <svg id="preview-estab6" width="30" height="30" viewBox="0 0 30 30"></svg>
-                    </div>
-                    <div>
-                        <label>Forma:</label><br>
-                        <select name="siarhe_map_options[m_estab6_shape]" id="m_estab6_shape">
-                            <option value="circle" <?php selected($opts['m_estab6_shape'], 'circle'); ?>>Círculo</option>
-                            <option value="square" <?php selected($opts['m_estab6_shape'], 'square'); ?>>Cuadrado</option>
-                            <option value="triangle" <?php selected($opts['m_estab6_shape'], 'triangle'); ?>>Triángulo</option>
-                            <option value="diamond" <?php selected($opts['m_estab6_shape'], 'diamond'); ?>>Rombo</option>
-                            <option value="star" <?php selected($opts['m_estab6_shape'], 'star'); ?>>Estrella</option>
-                            <option value="cross" <?php selected($opts['m_estab6_shape'], 'cross'); ?>>Cruz</option>
-                        </select>
-                    </div>
-                    <div><label>Relleno:</label><br><input type="text" name="siarhe_map_options[m_estab6_fill]" id="m_estab6_fill" value="<?php echo esc_attr($opts['m_estab6_fill']); ?>" class="siarhe-color-field"></div>
-                    <div><label>Borde:</label><br><input type="text" name="siarhe_map_options[m_estab6_stroke]" id="m_estab6_stroke" value="<?php echo esc_attr($opts['m_estab6_stroke']); ?>" class="siarhe-color-field"></div>
+                    <div><label><strong>Valor 0</strong></label><br><input type="text" name="siarhe_map_options[map_zero]" value="<?php echo esc_attr($opts['map_zero']); ?>" class="siarhe-color-field"></div>
+                    <div><label><strong>Sin Datos</strong></label><br><input type="text" name="siarhe_map_options[map_null]" value="<?php echo esc_attr($opts['map_null']); ?>" class="siarhe-color-field"></div>
                 </div>
             </td>
         </tr>
@@ -271,6 +170,81 @@ $opts = wp_parse_args( $map_options, $defaults );
             <td><div class="siarhe-flex-row"><div><label>Color:</label><br><input type="text" name="siarhe_map_options[border_color]" value="<?php echo esc_attr($opts['border_color']); ?>" class="siarhe-color-field"></div><div><label>Grosor (px):</label><br><input type="number" name="siarhe_map_options[border_width]" value="<?php echo esc_attr($opts['border_width']); ?>" class="small-text" min="0" max="5"></div></div></td>
         </tr>
     </table>
+
+    <h3 class="siarhe-section-title" style="margin-top: 40px; border-bottom: 1px solid #eee; padding-bottom: 10px;">📍 Estilos Dinámicos de Marcadores</h3>
+    <p class="description">Aquí aparecerán automáticamente todos los marcadores que registres en la pestaña "Marcadores (CSV)".</p>
+    
+    <table class="form-table">
+        <?php foreach ($marcadores as $key => $mk): 
+            $s_key = strtolower($key);
+            $tipo = isset($mk['tipo']) ? $mk['tipo'] : 'posicion';
+            $is_espectro = ($tipo === 'espectro');
+
+            // Lógica para asignar forma por defecto (El espectro SIEMPRE es círculo)
+            $shape_val = isset($opts["m_{$s_key}_shape"]) ? $opts["m_{$s_key}_shape"] : (isset($legacy_shapes[$s_key]) ? $legacy_shapes[$s_key] : 'circle');
+            if ($is_espectro) $shape_val = 'circle'; 
+
+            // Si es un Espectro nuevo, le damos un color rojo semi-transparente (rgba) por defecto
+            $default_fill = $is_espectro ? 'rgba(214, 54, 56, 0.6)' : '#0A66C2';
+            $fill_val   = isset($opts["m_{$s_key}_fill"])   ? $opts["m_{$s_key}_fill"]   : (isset($legacy_colors[$s_key]) ? $legacy_colors[$s_key] : $default_fill);
+            $stroke_val = isset($opts["m_{$s_key}_stroke"]) ? $opts["m_{$s_key}_stroke"] : '#ffffff';
+        ?>
+        <tr>
+            <th scope="row">
+                <strong style="font-size: 14px;"><?php echo esc_html($mk['label']); ?></strong><br>
+                <small style="color:#8c8f94; font-family:monospace;"><?php echo esc_html($key); ?></small>
+                
+                <div style="margin-top: 6px;">
+                    <?php if ($is_espectro): ?>
+                        <span class="siarhe-badge espectro">🔴 Espectro (Burbuja)</span>
+                    <?php else: ?>
+                        <span class="siarhe-badge neutral">📍 Posición Fija</span>
+                    <?php endif; ?>
+                </div>
+            </th>
+            <td>
+                <div class="siarhe-marker-row" style="border-bottom:none; margin-bottom:0; padding-bottom:0;">
+                    <div class="siarhe-preview-box">
+                        <label style="font-size:10px; color:#888; margin-bottom:5px;">Vista Previa</label>
+                        <svg id="preview-<?php echo esc_attr($s_key); ?>" width="<?php echo $is_espectro ? '36' : '30'; ?>" height="<?php echo $is_espectro ? '36' : '30'; ?>" viewBox="0 0 30 30"></svg>
+                    </div>
+                    
+                    <div>
+                        <label>Forma:</label><br>
+                        <?php if ($is_espectro): ?>
+                            <input type="hidden" name="siarhe_map_options[m_<?php echo esc_attr($s_key); ?>_shape]" id="m_<?php echo esc_attr($s_key); ?>_shape" value="circle">
+                            <select disabled style="background:#f0f0f1; color:#666; cursor:not-allowed;">
+                                <option>Círculo (Burbuja)</option>
+                            </select>
+                        <?php else: ?>
+                            <select name="siarhe_map_options[m_<?php echo esc_attr($s_key); ?>_shape]" id="m_<?php echo esc_attr($s_key); ?>_shape">
+                                <option value="circle" <?php selected($shape_val, 'circle'); ?>>Círculo</option>
+                                <option value="square" <?php selected($shape_val, 'square'); ?>>Cuadrado</option>
+                                <option value="triangle" <?php selected($shape_val, 'triangle'); ?>>Triángulo</option>
+                                <option value="diamond" <?php selected($shape_val, 'diamond'); ?>>Rombo</option>
+                                <option value="star" <?php selected($shape_val, 'star'); ?>>Estrella</option>
+                                <option value="cross" <?php selected($shape_val, 'cross'); ?>>Cruz</option>
+                            </select>
+                        <?php endif; ?>
+                    </div>
+                    
+                    <div>
+                        <label>Relleno:</label><br>
+                        <input type="text" name="siarhe_map_options[m_<?php echo esc_attr($s_key); ?>_fill]" id="m_<?php echo esc_attr($s_key); ?>_fill" value="<?php echo esc_attr($fill_val); ?>" class="siarhe-color-field" <?php if($is_espectro) echo 'data-alpha="true"'; ?>>
+                        <?php if ($is_espectro): ?>                            
+                        <?php endif; ?>
+                    </div>
+                    
+                    <div>
+                        <label>Borde:</label><br>
+                        <input type="text" name="siarhe_map_options[m_<?php echo esc_attr($s_key); ?>_stroke]" id="m_<?php echo esc_attr($s_key); ?>_stroke" value="<?php echo esc_attr($stroke_val); ?>" class="siarhe-color-field">
+                    </div>
+                </div>
+            </td>
+        </tr>
+        <?php endforeach; ?>
+    </table>
+
 </div>
 
 <script>
@@ -305,8 +279,8 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // 🌟 AHORA INCLUIMOS LOS 6 MARCADORES EN LA VISTA PREVIA
-    const types = ['cateter', 'heridas', 'estab1', 'estab2', 'estab3', 'estab6'];
+    // Generamos la lista de IDs dinámicamente desde PHP para Javascript
+    const types = <?php echo wp_json_encode(array_map('strtolower', array_keys($marcadores))); ?>;
 
     types.forEach(t => updatePreview(t));
 

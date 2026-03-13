@@ -3,7 +3,6 @@ estructura.bat
 estructura.txt
 LICENSE
 README.md
-siarhe-dataviz.zip
 
 ================================
  siarhe-dataviz
@@ -32,10 +31,14 @@ C:\USERS\ENFCA\DOCUMENTS\PROYECTOS\SIARHE-DATAVIZ\SIARHE-DATAVIZ
 ¦       +---settings-tabs
 ¦       ¦       tab-enlaces.php
 ¦       ¦       tab-mapa.php
+¦       ¦       tab-marcadores.php
+¦       ¦       tab-metricas.php
 ¦       ¦       tab-tema.php
+¦       ¦       tab-tooltip.php
 ¦       ¦       
 ¦       +---upload-tabs
 ¦               tab-geojson.php
+¦               tab-localidades.php
 ¦               tab-marcadores.php
 ¦               tab-static.php
 ¦               
@@ -49,7 +52,6 @@ C:\USERS\ENFCA\DOCUMENTS\PROYECTOS\SIARHE-DATAVIZ\SIARHE-DATAVIZ
 ¦   ¦       class-db-installer.php
 ¦   ¦       
 ¦   +---shortcodes
-¦           map-renderer.php
 ¦           table-renderer.php
 ¦           
 +---public
@@ -57,7 +59,10 @@ C:\USERS\ENFCA\DOCUMENTS\PROYECTOS\SIARHE-DATAVIZ\SIARHE-DATAVIZ
 ¦   ¦       siarhe-frontend.css
 ¦   ¦       
 ¦   +---js
-¦   ¦       siarhe-viz.js
+¦   ¦       siarhe-controls.js
+¦   ¦       siarhe-core.js
+¦   ¦       siarhe-map.js
+¦   ¦       siarhe-table.js
 ¦   ¦       
 ¦   +---partials
 ¦           siarhe-view.php
