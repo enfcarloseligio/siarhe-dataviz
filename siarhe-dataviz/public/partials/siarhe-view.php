@@ -2,7 +2,7 @@
 if ( ! defined( 'ABSPATH' ) ) exit;
 
 // CARGA INTELIGENTE DE MÓDULOS JAVASCRIPT SEGÚN EL MODO
-$v_js = time(); // Rompe-caché para desarrollo
+$v_js = time(); // Rompe-caché para desarrollo (Considerar cambiar a filemtime en producción)
 
 // 1. Core y Controles (Siempre se necesitan para leer datos y selectores)
 wp_enqueue_script( 'siarhe-core-js', SIARHE_URL . 'public/js/siarhe-core.js', array(), $v_js, true );
@@ -10,7 +10,7 @@ wp_enqueue_script( 'siarhe-controls-js', SIARHE_URL . 'public/js/siarhe-controls
 
 // 2. Mapa (Solo si el shortcode incluye la letra 'M')
 if ( strpos( strtoupper($mode), 'M' ) !== false ) {
-    // 🌟 AÑADIDO: Cargamos el gestor de Tooltips antes del mapa
+    // Cargamos el gestor de Tooltips antes del mapa
     wp_enqueue_script( 'siarhe-tooltips-js', SIARHE_URL . 'public/js/siarhe-tooltips.js', array('siarhe-core-js'), $v_js, true );
     wp_enqueue_script( 'siarhe-map-js', SIARHE_URL . 'public/js/siarhe-map.js', array('siarhe-core-js', 'siarhe-controls-js', 'siarhe-tooltips-js'), $v_js, true );
 }
@@ -53,10 +53,15 @@ $lugar_texto = isset($catalogo_oficial[$cve_ent]) ? $catalogo_oficial[$cve_ent] 
 $map_options = get_option( 'siarhe_map_options', [] );
 $defaults = [
     'map_c1' => '#eff3ff', 'map_c2' => '#bdd7e7', 'map_c3' => '#6baed6', 'map_c4' => '#3182bd', 'map_c5' => '#08519c',
+    'range_c1' => '#ffedd5', 'range_c2' => '#fdba74', 'range_c3' => '#f59e0b', 'range_c4' => '#b45309',
     'mono_min' => '#f0f9ff', 'mono_max' => '#0369a1',
     'map_zero' => '#d9d9d9', 'map_null' => '#000000',
 ];
 $opts = wp_parse_args( $map_options, $defaults );
+
+// 🌟 UTILIDADES BASE PARA CACHE BUSTING
+$upload_base_dir_front = defined('SIARHE_UPLOAD_DIR') ? SIARHE_UPLOAD_DIR : wp_upload_dir()['basedir'] . '/siarhe-data/';
+$upload_base_url_front = defined('SIARHE_UPLOAD_URL') ? SIARHE_UPLOAD_URL : wp_upload_dir()['baseurl'] . '/siarhe-data/';
 
 // 2. MOTOR DINÁMICO DE MARCADORES
 $marcadores_json = get_option( 'siarhe_marcadores_config', '' );
@@ -73,11 +78,15 @@ $marker_config = [];
 $marker_urls = [];
 $marker_labels = []; 
 $is_user_logged_in = is_user_logged_in();
-$upload_url = defined('SIARHE_UPLOAD_URL') ? SIARHE_UPLOAD_URL : wp_upload_dir()['baseurl'] . '/siarhe-data/';
 
-// 🌟 OBTENER GEOJSON DE LOCALIDADES (DETALLE) 🌟
+// OBTENER Y FIRMAR GEOJSON DE LOCALIDADES
 $geo_loc_meta = $wpdb->get_row( $wpdb->prepare( "SELECT ruta_archivo FROM $table_assets WHERE entidad_slug = %s AND tipo_archivo = 'localidades_geojson' AND es_activo = 1", $slug ) );
-$geojson_loc_url = ($geo_loc_meta && !empty($geo_loc_meta->ruta_archivo)) ? $upload_url . $geo_loc_meta->ruta_archivo : '';
+$geojson_loc_url = '';
+if ($geo_loc_meta && !empty($geo_loc_meta->ruta_archivo)) {
+    $ruta_fisica_loc = $upload_base_dir_front . ltrim($geo_loc_meta->ruta_archivo, '/');
+    $v_loc = file_exists($ruta_fisica_loc) ? filemtime($ruta_fisica_loc) : time();
+    $geojson_loc_url = $upload_base_url_front . ltrim($geo_loc_meta->ruta_archivo, '/') . '?v=' . $v_loc;
+}
 
 foreach ($marcadores_array as $key => $mk) {
     $visibilidad = isset($mk['visibilidad']) ? $mk['visibilidad'] : 'publico';
@@ -86,7 +95,12 @@ foreach ($marcadores_array as $key => $mk) {
     if ($visibilidad === 'registrados' && !$is_user_logged_in) continue;
     
     $s_key = strtolower($key);
-    $marker_urls[$key] = $upload_url . 'markers/' . $mk['archivo'] . '?v=' . time();
+    
+    // 🌟 CACHE BUSTING PARA MARCADORES
+    $ruta_mk = $upload_base_dir_front . 'markers/' . $mk['archivo'];
+    $v_mk = file_exists($ruta_mk) ? filemtime($ruta_mk) : time();
+    
+    $marker_urls[$key] = $upload_base_url_front . 'markers/' . $mk['archivo'] . '?v=' . $v_mk;
     $marker_labels[$key] = $mk; 
     
     $marker_config[$key] = [
@@ -189,6 +203,19 @@ if ( !empty($siarhe_links_raw['legal_aviso']) ) {
     $url = (strpos((string)$val, 'cat_') === 0) ? get_term_link((int)str_replace('cat_', '', $val), 'category') : get_permalink((int)$val);
     if ( !is_wp_error($url) && !empty($url) ) $url_aviso = $url;
 }
+
+// 🌟 FIRMAR LOS ARCHIVOS PRINCIPALES CON CACHE BUSTING ANTES DE ENVIARLOS A JS
+if (!empty($csv_url) && strpos($csv_url, '?v=') === false) {
+    $rel_path = str_replace($upload_base_url_front, '', $csv_url);
+    $phys_path = $upload_base_dir_front . ltrim($rel_path, '/');
+    $csv_url .= '?v=' . (file_exists($phys_path) ? filemtime($phys_path) : time());
+}
+
+if (!empty($geojson_url) && strpos($geojson_url, '?v=') === false) {
+    $rel_path = str_replace($upload_base_url_front, '', $geojson_url);
+    $phys_path = $upload_base_dir_front . ltrim($rel_path, '/');
+    $geojson_url .= '?v=' . (file_exists($phys_path) ? filemtime($phys_path) : time());
+}
 ?>
 
 <style>
@@ -199,6 +226,10 @@ if ( !empty($siarhe_links_raw['legal_aviso']) ) {
         --s-map-c3: <?php echo esc_attr($opts['map_c3']); ?>;
         --s-map-c4: <?php echo esc_attr($opts['map_c4']); ?>;
         --s-map-c5: <?php echo esc_attr($opts['map_c5']); ?>;
+        --s-map-range-1: <?php echo esc_attr($opts['range_c1']); ?>;
+        --s-map-range-2: <?php echo esc_attr($opts['range_c2']); ?>;
+        --s-map-range-3: <?php echo esc_attr($opts['range_c3']); ?>;
+        --s-map-range-4: <?php echo esc_attr($opts['range_c4']); ?>;
         --s-map-mono-min: <?php echo esc_attr($opts['mono_min']); ?>;
         --s-map-mono-max: <?php echo esc_attr($opts['mono_max']); ?>;
         --s-map-zero: <?php echo esc_attr($opts['map_zero']); ?>;
@@ -251,7 +282,10 @@ if ( !empty($siarhe_links_raw['legal_aviso']) ) {
     }
 </style>
 
+<div id="content" tabindex="-1" style="outline: none;"></div>
+
 <div class="siarhe-viz-wrapper" 
+     role="main" aria-label="Visualización de Datos y Mapa SIARHE"
      id="siarhe-viz-<?php echo esc_attr($cve_ent); ?>"
      data-cve-ent="<?php echo esc_attr($cve_ent); ?>"
      data-slug="<?php echo esc_attr($slug); ?>"
@@ -277,7 +311,7 @@ if ( !empty($siarhe_links_raw['legal_aviso']) ) {
 
     <div class="siarhe-intro-text" style="line-height: 1.6; margin-bottom: 25px;">
         <p>
-            En el año <strong><?php echo esc_html($anio); ?></strong>, <?php echo $lugar_texto; ?> cuenta con un total de 
+            En el año <strong style="color: #0F172A;"><?php echo esc_html($anio); ?></strong>, <?php echo $lugar_texto; ?> cuenta con un total de 
             <strong style="color: #06B6D4;"><span class="siarhe-dynamic-nurses-sum">...</span></strong> 
             profesionales de enfermería distribuidos en <?php echo $es_nacional ? 'las 32 entidades federativas' : 'los <strong style="color: #0A66C2;"><span class="siarhe-dynamic-mun-count">...</span></strong> municipios'; ?>, según el último corte estadístico del SIARHE y proyecciones INEGI.
         </p>

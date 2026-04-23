@@ -1,4 +1,3 @@
-/* /public/js/siarhe-map.js */
 /**
  * SIARHE DataViz - Módulo de Mapa (Map & D3)
  * ------------------------------------------------------------------
@@ -29,9 +28,59 @@ window.SiarheDataViz = window.SiarheDataViz || {};
             return `rgba(15, 23, 42, ${alpha})`; 
         },
 
+        // 🌟 MEJORA UX: Calcula los márgenes negros del SVG y ancla las leyendas a las esquinas físicas
+        initResponsiveLegends: function(container, state) {
+            const mapDiv = container.querySelector('.siarhe-map-container');
+            if (!mapDiv) return;
+
+            const observer = new ResizeObserver(() => {
+                if (!state.gLegend || !state.gMarkerLegend) return;
+                
+                const rect = mapDiv.getBoundingClientRect();
+                // Protección críctica contra "División por Cero" si el mapa está oculto en otra pestaña
+                if (rect.width <= 0 || rect.height <= 0) return; 
+                
+                const svgW = 1600;
+                const svgH = 900;
+                
+                let scale = Math.min(rect.width / svgW, rect.height / svgH);
+                if (scale <= 0) return;
+
+                let actualW = svgW * scale;
+                let actualH = svgH * scale;
+
+                let emptyX = (rect.width - actualW) / 2;
+                let emptyY = (rect.height - actualH) / 2;
+
+                let svgOffsetX = -(emptyX / scale);
+                let svgOffsetY = -(emptyY / scale);
+
+                // 🌟 CORRECCIÓN 1: Margen de seguridad dinámico para evitar cortes en Fullscreen
+                const isFullscreen = mapDiv.classList.contains('is-fullscreen');
+                const padValue = isFullscreen ? 40 : 20;
+
+                let padX = padValue / scale; 
+                let padY = padValue / scale;
+
+                // Lógica de magnificación para Fullscreen en Móvil
+                let isMobile = window.innerWidth <= 767;
+                let legendScale = (isMobile && isFullscreen) ? 1.4 : 1; 
+
+                // Leyenda de Colores (Arriba Izquierda)
+                state.gLegend.attr("transform", `translate(${svgOffsetX + padX}, ${svgOffsetY + padY}) scale(${legendScale})`);
+                
+                // Leyenda de Marcadores (Abajo Izquierda)
+                let bottomY = svgH + (emptyY / scale) - padY;
+                state.gMarkerLegend.attr("transform", `translate(${svgOffsetX + padX}, ${bottomY}) scale(${legendScale})`);
+            });
+            
+            observer.observe(mapDiv);
+            state.legendObserver = observer;
+        },
+
         render: function(container, state, cveEnt) {
             
-            // 🌟 CSS DEL MAPA, BOTONES ZOOM Y LÓGICA DE OCULTAMIENTO DE 🎛️ 🌟
+            // CSS 
             if (!document.getElementById('siarhe-fullscreen-styles')) {
                 const style = document.createElement('style');
                 style.id = 'siarhe-fullscreen-styles';
@@ -77,26 +126,27 @@ window.SiarheDataViz = window.SiarheDataViz || {};
 
                     /* 🌟 MÓVIL (< 767px): Lógica Dinámica de Botones 🌟 */
                     @media (max-width: 767px) {
-                        /* Modo Navegador Normal: Abajo, en medio, horizontales y pequeños */
+                        /* Modo Navegador Normal: Abajo, a la derecha */
                         .siarhe-map-container:not(.is-fullscreen) .zoom-controles {
-                            top: auto !important; bottom: 10px !important;
-                            left: 50% !important; right: auto !important;
-                            transform: translateX(-50%) !important;
+                            top: auto !important; bottom: 15px !important;
+                            left: auto !important; right: 15px !important;
+                            transform: none !important;
                             flex-direction: row !important; gap: 10px !important;
                         }
                         .siarhe-map-container:not(.is-fullscreen) .zoom-controles button {
-                            width: 28px !important; height: 28px !important; font-size: 14px !important;
+                            width: 32px !important; height: 32px !important; font-size: 16px !important;
                         }
                         
                         /* Modo Fullscreen (Vertical u Horizontal): Arriba derecha en columna */
+                        /* 🌟 CORRECCIÓN 2: Bajamos los controles para evitar avisos del navegador */
                         .siarhe-map-container.is-fullscreen .zoom-controles {
-                            top: 10px !important; right: 10px !important;
+                            top: 40px !important; right: 10px !important;
                             bottom: auto !important; left: auto !important;
                             transform: none !important;
                             flex-direction: column !important; gap: 8px !important;
                         }
                         .siarhe-map-container.is-fullscreen .zoom-controles button {
-                            width: 32px !important; height: 32px !important; font-size: 15px !important;
+                            width: 36px !important; height: 36px !important; font-size: 16px !important;
                         }
                     }
 
@@ -119,7 +169,10 @@ window.SiarheDataViz = window.SiarheDataViz || {};
                     /* Panel en Fullscreen PC */
                     @media (min-width: 768px) {
                         .siarhe-controls-layout.is-fullscreen-mode {
-                            position: absolute !important; top: 15px !important; left: 50% !important;
+                            position: absolute !important; 
+                            /* 🌟 CORRECCIÓN 3: Ajuste de offset superior para evitar cortes visuales */
+                            top: 45px !important; 
+                            left: 50% !important;
                             transform: translateX(-50%) scale(0.75) !important; transform-origin: top center !important;
                             background: rgba(255, 255, 255, 0.95) !important; padding: 15px 25px !important;
                             border-radius: 8px !important; box-shadow: 0 4px 15px rgba(0,0,0,0.3) !important;
@@ -163,8 +216,9 @@ window.SiarheDataViz = window.SiarheDataViz || {};
             state.gLabels = gMain.append("g").attr("class", "labels-layer").style("display", "none").style("pointer-events", "none");
             state.gMarkers = gMain.append("g").attr("class", "markers-layer");
             
-            state.gLegend = svg.append("g").attr("class", "siarhe-legend-group").attr("transform", `translate(30, 40)`); 
-            state.gMarkerLegend = svg.append("g").attr("class", "siarhe-marker-legend-group").attr("transform", `translate(30, ${height - 180})`);
+            // Grupos SVG con posición inicial segura (el ResizeObserver lo moverá de inmediato)
+            state.gLegend = svg.append("g").attr("class", "siarhe-legend-group").attr("transform", "translate(20, 20)"); 
+            state.gMarkerLegend = svg.append("g").attr("class", "siarhe-marker-legend-group").attr("transform", `translate(20, ${height - 20})`);
 
             const projection = d3.geoMercator().fitSize([width, height], state.geoData); 
             state.projection = projection;
@@ -252,11 +306,14 @@ window.SiarheDataViz = window.SiarheDataViz || {};
                     let shrinkFactor = 1;
                     if (k > 8) shrinkFactor = 1 + ((k - 8) * 0.15); 
                     
-                    const isMobile = window.innerWidth <= 767;
-                    let baseSize = isMobile ? 350 : 250;
+                    // 🌟 MEJORA UX: Áreas táctiles más grandes para móvil/tablet
+                    const isTouch = window.innerWidth < 1024;
+                    let baseSize = isTouch ? 500 : 250; // Área base mayor en touch
 
                     let symbolSize = (baseSize / shrinkFactor) / (k * k);
-                    let minSymbolSize = isMobile ? 0.08 : 0.05;
+                    
+                    // Límite mínimo mucho más permisivo para no perder el área de TAP
+                    let minSymbolSize = isTouch ? 0.25 : 0.05; 
                     if (symbolSize < minSymbolSize) symbolSize = minSymbolSize;
 
                     const symbolCache = {};
@@ -292,6 +349,9 @@ window.SiarheDataViz = window.SiarheDataViz || {};
             
             app.map.renderZoomButtons(container, mapDiv, svg, zoom, state); 
             app.map.updateVisuals(container, state);
+
+            // 🌟 Inicializamos el observador responsivo
+            app.map.initResponsiveLegends(container, state);
         },
 
         updateGeography: function(container, state) {
@@ -347,7 +407,9 @@ window.SiarheDataViz = window.SiarheDataViz || {};
 
         updateVisuals: function(container, state) {
             const metric = state.currentMetric;
-            const mode = state.colorMode || 'quartiles'; 
+            
+            const metricConfig = state.metricas[metric] || {};
+            const mode = state.colorMode || metricConfig.scale_type || 'cuartiles'; 
             
             const values = state.csvData
                 .filter(d => !d.isTotal && !d.isSpecial && d[metric] !== null && d[metric] > 0)
@@ -362,7 +424,8 @@ window.SiarheDataViz = window.SiarheDataViz || {};
                         if (!row || row[metric] === null || row[metric] === undefined) return app.colors.NULL;
                         return app.colors.ZERO;
                     });
-                app.map.renderLegend(state, {min: 0, max: 0});
+                const emptyStats = {min: 0, q1: 0, q2: 0, q3: 0, max: 0, Vmin: 0, Q1: 0, Q2: 0, Q3: 0, Vmax: 0};
+                app.map.renderLegend(state, emptyStats, mode);
             } else {
                 let colorScale;
                 let stats = {};
@@ -383,38 +446,43 @@ window.SiarheDataViz = window.SiarheDataViz || {};
                     }
                 }
                 
-                stats = { min, q1, q2, q3, max };
+                stats = { min, q1, q2, q3, max, Vmin: min, Q1: q1, Q2: q2, Q3: q3, Vmax: max };
 
-                if (mode === 'quartiles') {
-                    colorScale = d3.scaleLinear().domain(domain).range(app.colors.RANGE).clamp(true);
+                if (mode === 'rangos') {
+                    const colorEvaluator = app.math.createRangeEvaluator(metricConfig, stats);
+                    
+                    state.gPaths.selectAll("path.siarhe-feature").transition().duration(500)
+                        .style("fill", d => {
+                            let cve = app.utils.getGeoKey(d.properties, state.isNacional);
+                            const row = state.dataMap.get(cve);
+                            if (!row || row[metric] === null || row[metric] === undefined) return app.colors.NULL; 
+                            return colorEvaluator(row[metric]);
+                        });
                 } else {
-                    let monoRange = app.colors.MONO;
-                    if (monoRange.length === 2) {
-                        const interpolator = d3.interpolate(monoRange[0], monoRange[1]);
-                        monoRange = [
-                            interpolator(0), 
-                            interpolator(0.25), 
-                            interpolator(0.50), 
-                            interpolator(0.75), 
-                            interpolator(1)
-                        ];
+                    if (mode === 'cuartiles' || mode === 'degradado' || mode === 'quartiles') {
+                        colorScale = d3.scaleLinear().domain(domain).range(app.colors.RANGE).clamp(true);
+                    } else {
+                        let monoRange = app.colors.MONO;
+                        if (monoRange.length === 2) {
+                            const interpolator = d3.interpolate(monoRange[0], monoRange[1]);
+                            monoRange = [ interpolator(0), interpolator(0.25), interpolator(0.50), interpolator(0.75), interpolator(1) ];
+                        }
+                        colorScale = d3.scaleLinear().domain(domain).range(monoRange).clamp(true);
                     }
-                    colorScale = d3.scaleLinear().domain(domain).range(monoRange).clamp(true);
+
+                    state.gPaths.selectAll("path.siarhe-feature").transition().duration(500)
+                        .style("fill", d => {
+                            let cve = app.utils.getGeoKey(d.properties, state.isNacional);
+                            const row = state.dataMap.get(cve);
+                            
+                            if (!row || row[metric] === null || row[metric] === undefined) return app.colors.NULL; 
+                            if (row[metric] === 0) return app.colors.ZERO; 
+                            
+                            return colorScale(row[metric]);
+                        });
                 }
 
-                state.gPaths.selectAll("path.siarhe-feature").transition().duration(500)
-                    .style("fill", d => {
-                        let cve = app.utils.getGeoKey(d.properties, state.isNacional);
-                        const row = state.dataMap.get(cve);
-                        
-                        if (!row) return app.colors.NULL; 
-                        if (row[metric] === null || row[metric] === undefined) return app.colors.NULL; 
-                        if (row[metric] === 0) return app.colors.ZERO; 
-                        
-                        return colorScale(row[metric]);
-                    });
-
-                app.map.renderLegend(state, stats);
+                app.map.renderLegend(state, stats, mode);
             }
             app.map.renderLabels(state);
         },
@@ -458,64 +526,131 @@ window.SiarheDataViz = window.SiarheDataViz || {};
                 });
         },
 
-        renderLegend: function(state, stats) {
+        renderLegend: function(state, stats, mode) {
             const g = state.gLegend; 
             g.html("");
             
-            const info = state.metricas[state.currentMetric] || {};
-            const label = info.abrev || info.label || 'Indicador';
-            const mode = state.colorMode || 'quartiles';
+            const metricInfo = state.metricas[state.currentMetric] || {};
+            const label = metricInfo.abrev || metricInfo.label || 'Indicador';
+            const currentMode = mode || state.colorMode || 'cuartiles';
+            const isRangos = (currentMode === 'rangos');
 
-            const gradient = state.svg.select(`#${state.gradientId}`);
-            gradient.selectAll("stop").remove();
-            
-            let colorArr = [];
-            let domainVals = [stats.min, stats.q1, stats.q2, stats.q3, stats.max];
+            const boxWidth = isRangos ? 195 : 140;
 
-            if (mode === 'quartiles') {
-                colorArr = app.colors.RANGE;
-            } else {
-                colorArr = app.colors.MONO;
-                if (colorArr.length === 2) {
-                    const interpolator = d3.interpolate(colorArr[0], colorArr[1]);
-                    colorArr = [
-                        interpolator(0), 
-                        interpolator(0.25), 
-                        interpolator(0.50), 
-                        interpolator(0.75), 
-                        interpolator(1)
-                    ];
-                }
-            }
-
-            gradient.selectAll("stop")
-                .data(colorArr)
-                .enter().append("stop")
-                .attr("offset", (d, i) => `${(i / (colorArr.length - 1)) * 100}%`)
-                .attr("stop-color", d => d);
-
-            g.append("rect").attr("x", -10).attr("y", -25).attr("width", 140).attr("height", 270)
+            g.append("rect").attr("x", -10).attr("y", -25).attr("width", boxWidth).attr("height", isRangos ? 220 : 270)
              .attr("fill", "rgba(255,255,255,0.9)").attr("rx", 5).style("filter", "drop-shadow(2px 2px 2px rgba(0,0,0,0.1))");
-            g.append("text").attr("x", 0).attr("y", -10).text(label).style("font-size", "12px").style("font-weight", "bold").style("fill", "#0F172A");
             
-            const h = 150, w = 15, step = h/4;
-            g.append("rect").attr("x", 0).attr("y", 10).attr("width", w).attr("height", h)
-             .style("fill", `url(#${state.gradientId})`).style("stroke", "#ccc");
+            g.append("text").attr("x", 0).attr("y", -10).text(label)
+             .style("font-size", "12px").style("font-weight", "bold").style("fill", "#0F172A");
 
-            domainVals.forEach((v, i) => {
-                const y = 10 + h - (i * step);
-                g.append("line").attr("x1", w).attr("x2", w+5).attr("y1", y).attr("y2", y).style("stroke", "#666");
-                let valStr = (v !== undefined && v !== null) ? v.toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2}) : "0.00";
-                g.append("text").attr("x", w+8).attr("y", y+4).text(valStr).style("font-size", "11px").style("fill", "#475569");
-            });
+            if (isRangos) {
+                const useColors = metricInfo.custom_colors === true;
+                const c1 = (useColors && metricInfo.r1_color) ? metricInfo.r1_color : app.colors.CUSTOM_RANGE[0];
+                const c2 = (useColors && metricInfo.r2_color) ? metricInfo.r2_color : app.colors.CUSTOM_RANGE[1];
+                const c3 = (useColors && metricInfo.r3_color) ? metricInfo.r3_color : app.colors.CUSTOM_RANGE[2];
+                const c4 = (useColors && metricInfo.r4_color) ? metricInfo.r4_color : app.colors.CUSTOM_RANGE[3];
 
-            const g0 = g.append("g").attr("transform", `translate(0, ${h+40})`);
-            g0.append("rect").attr("width", 12).attr("height", 12).style("fill", app.colors.ZERO);
-            g0.append("text").attr("x", 18).attr("y", 10).text("0.00").style("font-size", "11px").style("fill", "#475569");
+                const parseLabel = (raw) => {
+                    if (raw === undefined || raw === null || raw === '') return '';
+                    let v = raw.toString().trim();
+                    const key = Object.keys(stats).find(k => k.toLowerCase() === v.toLowerCase());
+                    
+                    let numToFormat = key ? stats[key] : parseFloat(v);
+                    
+                    if (!isNaN(numToFormat)) {
+                        if (metricInfo.tipo === 'tasa') {
+                            return numToFormat.toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+                        } else {
+                            return numToFormat.toLocaleString('es-MX', {maximumFractionDigits: 2});
+                        }
+                    }
+                    return v;
+                };
 
-            const gN = g.append("g").attr("transform", `translate(0, ${h+65})`);
-            gN.append("rect").attr("width", 12).attr("height", 12).style("fill", app.colors.NULL);
-            gN.append("text").attr("x", 18).attr("y", 10).text("S/D").style("font-size", "11px").style("fill", "#475569");
+                const formatOp = (op) => op === '<=' ? '≤' : op;
+                const useRanges = metricInfo.custom_ranges === true;
+
+                const r4min = (useRanges && metricInfo.r4_min) ? metricInfo.r4_min : 'Q3'; 
+                const r4max = (useRanges && metricInfo.r4_max) ? metricInfo.r4_max : 'Vmax'; 
+                const r4op  = formatOp((useRanges && metricInfo.r4_op) ? metricInfo.r4_op : '<=');
+                
+                const r3min = (useRanges && metricInfo.r3_min) ? metricInfo.r3_min : 'Q2'; 
+                const r3max = (useRanges && metricInfo.r3_max) ? metricInfo.r3_max : 'Q3';   
+                const r3op  = formatOp((useRanges && metricInfo.r3_op) ? metricInfo.r3_op : '<');
+                
+                const r2min = (useRanges && metricInfo.r2_min) ? metricInfo.r2_min : 'Q1'; 
+                const r2max = (useRanges && metricInfo.r2_max) ? metricInfo.r2_max : 'Q2';   
+                const r2op  = formatOp((useRanges && metricInfo.r2_op) ? metricInfo.r2_op : '<');
+                
+                const r1min = (useRanges && metricInfo.r1_min) ? metricInfo.r1_min : 'Vmin'; 
+                const r1max = (useRanges && metricInfo.r1_max) ? metricInfo.r1_max : 'Q1'; 
+                const r1op  = formatOp((useRanges && metricInfo.r1_op) ? metricInfo.r1_op : '<');
+
+                const blocks = [
+                    { color: c4, text: `${parseLabel(r4min)} a ${r4op} ${parseLabel(r4max)}` },
+                    { color: c3, text: `${parseLabel(r3min)} a ${r3op} ${parseLabel(r3max)}` },
+                    { color: c2, text: `${parseLabel(r2min)} a ${r2op} ${parseLabel(r2max)}` },
+                    { color: c1, text: `${parseLabel(r1min)} a ${r1op} ${parseLabel(r1max)}` }
+                ];
+
+                blocks.forEach((b, i) => {
+                    const y = 15 + (i * 30);
+                    g.append("rect").attr("x", 0).attr("y", y).attr("width", 20).attr("height", 20)
+                     .style("fill", b.color).style("stroke", "#cbd5e1");
+                    g.append("text").attr("x", 28).attr("y", y + 14)
+                     .text(b.text).style("font-size", "11px").style("fill", "#475569");
+                });
+
+                const g0 = g.append("g").attr("transform", `translate(0, ${15 + (4*30) + 15})`);
+                g0.append("rect").attr("width", 12).attr("height", 12).style("fill", app.colors.ZERO);
+                g0.append("text").attr("x", 18).attr("y", 10).text("0.00").style("font-size", "11px").style("fill", "#475569");
+
+                const gN = g.append("g").attr("transform", `translate(0, ${15 + (4*30) + 35})`);
+                gN.append("rect").attr("width", 12).attr("height", 12).style("fill", app.colors.NULL);
+                gN.append("text").attr("x", 18).attr("y", 10).text("S/D").style("font-size", "11px").style("fill", "#475569");
+
+            } else {
+                const gradient = state.svg.select(`#${state.gradientId}`);
+                gradient.selectAll("stop").remove();
+                
+                let colorArr = [];
+                let domainVals = [stats.min, stats.q1, stats.q2, stats.q3, stats.max];
+
+                if (currentMode === 'cuartiles' || currentMode === 'degradado' || currentMode === 'quartiles') {
+                    colorArr = app.colors.RANGE;
+                } else {
+                    colorArr = app.colors.MONO;
+                    if (colorArr.length === 2) {
+                        const interpolator = d3.interpolate(colorArr[0], colorArr[1]);
+                        colorArr = [ interpolator(0), interpolator(0.25), interpolator(0.50), interpolator(0.75), interpolator(1) ];
+                    }
+                }
+
+                gradient.selectAll("stop")
+                    .data(colorArr)
+                    .enter().append("stop")
+                    .attr("offset", (d, i) => `${(i / (colorArr.length - 1)) * 100}%`)
+                    .attr("stop-color", d => d);
+                
+                const h = 150, w = 15, step = h/4;
+                g.append("rect").attr("x", 0).attr("y", 10).attr("width", w).attr("height", h)
+                 .style("fill", `url(#${state.gradientId})`).style("stroke", "#ccc");
+
+                domainVals.forEach((v, i) => {
+                    const y = 10 + h - (i * step);
+                    g.append("line").attr("x1", w).attr("x2", w+5).attr("y1", y).attr("y2", y).style("stroke", "#666");
+                    let valStr = (v !== undefined && v !== null) ? v.toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2}) : "0.00";
+                    g.append("text").attr("x", w+8).attr("y", y+4).text(valStr).style("font-size", "11px").style("fill", "#475569");
+                });
+
+                const g0 = g.append("g").attr("transform", `translate(0, ${h+40})`);
+                g0.append("rect").attr("width", 12).attr("height", 12).style("fill", app.colors.ZERO);
+                g0.append("text").attr("x", 18).attr("y", 10).text("0.00").style("font-size", "11px").style("fill", "#475569");
+
+                const gN = g.append("g").attr("transform", `translate(0, ${h+65})`);
+                gN.append("rect").attr("width", 12).attr("height", 12).style("fill", app.colors.NULL);
+                gN.append("text").attr("x", 18).attr("y", 10).text("S/D").style("font-size", "11px").style("fill", "#475569");
+            }
         },
 
         handleMapClick: function(d, state) {
@@ -532,16 +667,7 @@ window.SiarheDataViz = window.SiarheDataViz || {};
             });
 
             allPoints.sort((a, b) => {
-                const isSpecA = (state.markerLabels[a.tipo] || {}).tipo === 'espectro';
-                const isSpecB = (state.markerLabels[b.tipo] || {}).tipo === 'espectro';
-                if (isSpecA && !isSpecB) return -1; 
-                if (!isSpecA && isSpecB) return 1;  
-                if (isSpecA && isSpecB) {
-                    let valA = a._agrupados_total || 1;
-                    let valB = b._agrupados_total || 1;
-                    return valB - valA; 
-                }
-                return 0;
+                const iA = (state.markerLabels[a.tipo] || {}).tipo === 'espectro', iB = (state.markerLabels[b.tipo] || {}).tipo === 'espectro'; return iA && !iB ? -1 : (!iA && iB ? 1 : (iA ? (b._agrupados_total || 1) - (a._agrupados_total || 1) : 0));
             });
 
             let currentK = 1; 
@@ -550,11 +676,12 @@ window.SiarheDataViz = window.SiarheDataViz || {};
             let shrinkFactor = 1;
             if (currentK > 8) shrinkFactor = 1 + ((currentK - 8) * 0.15); 
             
-            const isMobile = window.innerWidth <= 767;
-            let baseSize = isMobile ? 350 : 250;
+            // 🌟 MEJORA UX: Identificamos pantallas táctiles (móvil y tablet)
+            const isTouch = window.innerWidth < 1024;
+            let baseSize = isTouch ? 500 : 250;
 
             let symbolSize = (baseSize / shrinkFactor) / (currentK * currentK);
-            let minSymbolSize = isMobile ? 0.08 : 0.05;
+            let minSymbolSize = isTouch ? 0.25 : 0.05;
             if (symbolSize < minSymbolSize) symbolSize = minSymbolSize;
 
             state.espectroMaxVals = {};
@@ -645,30 +772,32 @@ window.SiarheDataViz = window.SiarheDataViz || {};
             const actives = Array.from(state.activeMarkers);
             if (actives.length === 0) return; 
 
+            const boxHeight = (actives.length * 20) + 30;
+            const startY = -boxHeight; 
+
             g.append("rect")
-                .attr("x", -10).attr("y", -20)
+                .attr("x", -10).attr("y", startY)
                 .attr("width", 230) 
-                .attr("height", (actives.length * 20) + 30)
+                .attr("height", boxHeight)
                 .attr("fill", "rgba(255,255,255,0.9)")
                 .attr("rx", 5)
                 .style("filter", "drop-shadow(2px 2px 2px rgba(0,0,0,0.1))");
             
-            g.append("text").attr("x", 0).attr("y", -5).text("Marcadores Activos").style("font-size", "12px").style("font-weight", "bold").style("fill", "#0F172A");
+            g.append("text").attr("x", 0).attr("y", startY + 15).text("Marcadores Activos").style("font-size", "12px").style("font-weight", "bold").style("fill", "#0F172A");
 
             actives.forEach((tipo, i) => {
-                const yPos = 12 + (i * 20);
+                const yPos = startY + 32 + (i * 20); 
                 const styleCfg = app.utils.getMarkerStyle(tipo, state);
-                
                 const markerLabel = state.markerLabels[tipo] ? state.markerLabels[tipo].label : tipo;
 
                 g.append("path")
                     .attr("d", d3.symbol().type(app.utils.getD3Shape(styleCfg.shape)).size(50)())
-                    .attr("transform", `translate(5, ${yPos})`)
+                    .attr("transform", `translate(5, ${yPos - 4})`)
                     .attr("fill", styleCfg.fill)
                     .attr("stroke", styleCfg.stroke)
                     .attr("stroke-width", 1);
                 
-                g.append("text").attr("x", 15).attr("y", yPos + 4).text(markerLabel).style("font-size", "11px").style("fill", "#475569");
+                g.append("text").attr("x", 15).attr("y", yPos).text(markerLabel).style("font-size", "11px").style("fill", "#475569");
             });
         },
 
@@ -703,7 +832,6 @@ window.SiarheDataViz = window.SiarheDataViz || {};
                 e.preventDefault();
                 const controlsEl = container.querySelector('.siarhe-controls-layout');
                 if (controlsEl) controlsEl.classList.remove('is-hidden');
-                // Al presionar Ajustes, quitamos la clase mágica
                 mapContainer.classList.remove('controls-are-hidden');
             };
 
@@ -720,7 +848,6 @@ window.SiarheDataViz = window.SiarheDataViz || {};
                     btnFullscreen.innerHTML = '⤡'; 
                     mapContainer.classList.add('is-fullscreen');
                     
-                    // Al ENTRAR a fullscreen, aseguramos que los controles estén visibles y el botón oculto
                     mapContainer.classList.remove('controls-are-hidden'); 
                     if (controlsEl) {
                         mapContainer.appendChild(controlsEl);
@@ -734,7 +861,6 @@ window.SiarheDataViz = window.SiarheDataViz || {};
                     
                     btnFullscreen.innerHTML = '⤢'; 
                     mapContainer.classList.remove('is-fullscreen');
-                    // Al SALIR de fullscreen, reseteamos las clases mágicas
                     mapContainer.classList.remove('controls-are-hidden');
                     
                     if (controlsEl) {
@@ -768,7 +894,6 @@ window.SiarheDataViz = window.SiarheDataViz || {};
                 createBtn('🏠', 'Ir a Nacional', (e) => { e.preventDefault(); window.location.href = state.homeUrl; });
             }
 
-            // INYECTAMOS 🎛️ AL FINAL
             ctrlDiv.appendChild(btnShowControls);
         },
 

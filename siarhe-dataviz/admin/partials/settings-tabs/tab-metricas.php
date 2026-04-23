@@ -5,26 +5,36 @@ $current_user = wp_get_current_user();
 $editor_name = $current_user->display_name ?: $current_user->user_login;
 $current_time = current_time('mysql');
 
+$base_ranges = [
+    'scale_type' => 'cuartiles',
+    'custom_ranges' => false,
+    'custom_colors' => false,
+    'r1_min' => 'Vmin', 'r1_op' => '<', 'r1_max' => 'Q1',   'r1_color' => '',
+    'r2_min' => 'Q1',   'r2_op' => '<', 'r2_max' => 'Q2',   'r2_color' => '',
+    'r3_min' => 'Q2',   'r3_op' => '<', 'r3_max' => 'Q3',   'r3_color' => '',
+    'r4_min' => 'Q3',   'r4_op' => '<=', 'r4_max' => 'Vmax', 'r4_color' => '' 
+];
+
 $defaults = [
-    'tasa_total'                 => ['label' => 'Tasa Total', 'fullLabel' => 'Tasa de enfermeras por cada mil habitantes', 'abrev' => 'Tasa Total', 'tipo' => 'tasa', 'pair' => 'enfermeras_total', 'is_core' => true, 'visibilidad' => 'publico'],
-    'enfermeras_total'           => ['label' => 'Total Enfermeras', 'fullLabel' => 'Total de profesionales de enfermería', 'abrev' => 'Total Enf.', 'tipo' => 'absoluto', 'pair' => 'enfermeras_total', 'is_core' => true, 'visibilidad' => 'publico'],
-    'tasa_primer'                => ['label' => 'Tasa Primer Nivel', 'fullLabel' => 'Tasa de enfermeras en Primer Nivel de Atención', 'abrev' => 'Tasa Enf. 1er Nivel', 'tipo' => 'tasa', 'pair' => 'enfermeras_primer', 'is_core' => true, 'visibilidad' => 'publico'],
-    'enfermeras_primer'          => ['label' => 'Enfermeras Primer Nivel', 'fullLabel' => 'Enfermeras en Primer Nivel de Atención', 'abrev' => 'Enf. 1er Nivel', 'tipo' => 'absoluto', 'pair' => 'enfermeras_primer', 'is_core' => true, 'visibilidad' => 'publico'],
-    'tasa_segundo'               => ['label' => 'Tasa Segundo Nivel', 'fullLabel' => 'Tasa de enfermeras en Segundo Nivel de Atención', 'abrev' => 'Tasa Enf. 2do Nivel', 'tipo' => 'tasa', 'pair' => 'enfermeras_segundo', 'is_core' => true, 'visibilidad' => 'publico'],
-    'enfermeras_segundo'         => ['label' => 'Enfermeras Segundo Nivel', 'fullLabel' => 'Enfermeras en Segundo Nivel de Atención', 'abrev' => 'Enf. 2do Nivel', 'tipo' => 'absoluto', 'pair' => 'enfermeras_segundo', 'is_core' => true, 'visibilidad' => 'publico'],
-    'tasa_tercer'                => ['label' => 'Tasa Tercer Nivel', 'fullLabel' => 'Tasa de enfermeras en Tercer Nivel de Atención', 'abrev' => 'Tasa Enf. 3er Nivel', 'tipo' => 'tasa', 'pair' => 'enfermeras_tercer', 'is_core' => true, 'visibilidad' => 'publico'],
-    'enfermeras_tercer'          => ['label' => 'Enfermeras Tercer Nivel', 'fullLabel' => 'Enfermeras en Tercer Nivel de Atención', 'abrev' => 'Enf. 3er Nivel', 'tipo' => 'absoluto', 'pair' => 'enfermeras_tercer', 'is_core' => true, 'visibilidad' => 'publico'],
-    'tasa_apoyo'                 => ['label' => 'Tasa Apoyo', 'fullLabel' => 'Tasa de enfermeras en establecimientos de apoyo', 'abrev' => 'Tasa Enf. Apoyo', 'tipo' => 'tasa', 'pair' => 'enfermeras_apoyo', 'is_core' => true, 'visibilidad' => 'publico'],
-    'enfermeras_apoyo'           => ['label' => 'Enfermeras Apoyo', 'fullLabel' => 'Enfermeras en establecimientos de apoyo', 'abrev' => 'Enf. Apoyo', 'tipo' => 'absoluto', 'pair' => 'enfermeras_apoyo', 'is_core' => true, 'visibilidad' => 'publico'],
-    'tasa_administrativas'       => ['label' => 'Tasa Enfermeras Administrativas', 'fullLabel' => 'Tasa de enfermeras con funciones administrativas', 'abrev' => 'Tasa Enf. Admin.', 'tipo' => 'tasa', 'pair' => 'enfermeras_administrativas', 'is_core' => true, 'visibilidad' => 'publico'],
-    'enfermeras_administrativas' => ['label' => 'Enfermeras Administrativas', 'fullLabel' => 'Enfermeras con funciones administrativas', 'abrev' => 'Enf. Admin.', 'tipo' => 'absoluto', 'pair' => 'enfermeras_administrativas', 'is_core' => true, 'visibilidad' => 'publico'],
-    'tasa_escuelas'              => ['label' => 'Tasa Enfermeras Escuelas', 'fullLabel' => 'Tasa de enfermeras en escuelas de enfermería', 'abrev' => 'Tasa Enf. Escuelas', 'tipo' => 'tasa', 'pair' => 'enfermeras_escuelas', 'is_core' => true, 'visibilidad' => 'publico'],
-    'enfermeras_escuelas'        => ['label' => 'Enfermeras Escuelas', 'fullLabel' => 'Enfermeras en escuelas de enfermería', 'abrev' => 'Enf. Escuelas', 'tipo' => 'absoluto', 'pair' => 'enfermeras_escuelas', 'is_core' => true, 'visibilidad' => 'publico'],
-    'tasa_no_aplica'             => ['label' => 'Tasa Enfermeras Otros', 'fullLabel' => 'Tasa de enfermeras en otros establecimientos', 'abrev' => 'Tasa Enf. Otros', 'tipo' => 'tasa', 'pair' => 'enfermeras_no_aplica', 'is_core' => true, 'visibilidad' => 'publico'],
-    'enfermeras_no_aplica'       => ['label' => 'Enfermeras Otros', 'fullLabel' => 'Enfermeras en otros establecimientos', 'abrev' => 'Enf. Otros', 'tipo' => 'absoluto', 'pair' => 'enfermeras_no_aplica', 'is_core' => true, 'visibilidad' => 'publico'],
-    'tasa_no_asignado'           => ['label' => 'Tasa Enfermeras No Asignado', 'fullLabel' => 'Tasa de enfermeras con funciones no asignadas', 'abrev' => 'Tasa Enf. No Asignado', 'tipo' => 'tasa', 'pair' => 'enfermeras_no_asignado', 'is_core' => true, 'visibilidad' => 'publico'],
-    'enfermeras_no_asignado'     => ['label' => 'Enfermeras No Asignado', 'fullLabel' => 'Enfermeras con funciones no asignadas', 'abrev' => 'Enf. No Asignado', 'tipo' => 'absoluto', 'pair' => 'enfermeras_no_asignado', 'is_core' => true, 'visibilidad' => 'publico'],
-    'poblacion'                  => ['label' => 'Población', 'fullLabel' => 'Población total', 'abrev' => 'Población', 'tipo' => 'absoluto', 'pair' => 'poblacion', 'is_core' => true, 'visibilidad' => 'publico']
+    'tasa_total'                 => array_merge(['label' => 'Tasa Total', 'fullLabel' => 'Tasa de enfermeras por cada mil habitantes', 'abrev' => 'Tasa Total', 'tipo' => 'tasa', 'pair' => 'enfermeras_total', 'is_core' => true, 'visibilidad' => 'publico'], $base_ranges),
+    'enfermeras_total'           => array_merge(['label' => 'Total Enfermeras', 'fullLabel' => 'Total de profesionales de enfermería', 'abrev' => 'Total Enf.', 'tipo' => 'absoluto', 'pair' => 'enfermeras_total', 'is_core' => true, 'visibilidad' => 'publico'], $base_ranges),
+    'tasa_primer'                => array_merge(['label' => 'Tasa Primer Nivel', 'fullLabel' => 'Tasa de enfermeras en Primer Nivel de Atención', 'abrev' => 'Tasa Enf. 1er Nivel', 'tipo' => 'tasa', 'pair' => 'enfermeras_primer', 'is_core' => true, 'visibilidad' => 'publico'], $base_ranges),
+    'enfermeras_primer'          => array_merge(['label' => 'Enfermeras Primer Nivel', 'fullLabel' => 'Enfermeras en Primer Nivel de Atención', 'abrev' => 'Enf. 1er Nivel', 'tipo' => 'absoluto', 'pair' => 'enfermeras_primer', 'is_core' => true, 'visibilidad' => 'publico'], $base_ranges),
+    'tasa_segundo'               => array_merge(['label' => 'Tasa Segundo Nivel', 'fullLabel' => 'Tasa de enfermeras en Segundo Nivel de Atención', 'abrev' => 'Tasa Enf. 2do Nivel', 'tipo' => 'tasa', 'pair' => 'enfermeras_segundo', 'is_core' => true, 'visibilidad' => 'publico'], $base_ranges),
+    'enfermeras_segundo'         => array_merge(['label' => 'Enfermeras Segundo Nivel', 'fullLabel' => 'Enfermeras en Segundo Nivel de Atención', 'abrev' => 'Enf. 2do Nivel', 'tipo' => 'absoluto', 'pair' => 'enfermeras_segundo', 'is_core' => true, 'visibilidad' => 'publico'], $base_ranges),
+    'tasa_tercer'                => array_merge(['label' => 'Tasa Tercer Nivel', 'fullLabel' => 'Tasa de enfermeras en Tercer Nivel de Atención', 'abrev' => 'Tasa Enf. 3er Nivel', 'tipo' => 'tasa', 'pair' => 'enfermeras_tercer', 'is_core' => true, 'visibilidad' => 'publico'], $base_ranges),
+    'enfermeras_tercer'          => array_merge(['label' => 'Enfermeras Tercer Nivel', 'fullLabel' => 'Enfermeras en Tercer Nivel de Atención', 'abrev' => 'Enf. 3er Nivel', 'tipo' => 'absoluto', 'pair' => 'enfermeras_tercer', 'is_core' => true, 'visibilidad' => 'publico'], $base_ranges),
+    'tasa_apoyo'                 => array_merge(['label' => 'Tasa Apoyo', 'fullLabel' => 'Tasa de enfermeras en establecimientos de apoyo', 'abrev' => 'Tasa Enf. Apoyo', 'tipo' => 'tasa', 'pair' => 'enfermeras_apoyo', 'is_core' => true, 'visibilidad' => 'publico'], $base_ranges),
+    'enfermeras_apoyo'           => array_merge(['label' => 'Enfermeras Apoyo', 'fullLabel' => 'Enfermeras en establecimientos de apoyo', 'abrev' => 'Enf. Apoyo', 'tipo' => 'absoluto', 'pair' => 'enfermeras_apoyo', 'is_core' => true, 'visibilidad' => 'publico'], $base_ranges),
+    'tasa_administrativas'       => array_merge(['label' => 'Tasa Enfermeras Administrativas', 'fullLabel' => 'Tasa de enfermeras con funciones administrativas', 'abrev' => 'Tasa Enf. Admin.', 'tipo' => 'tasa', 'pair' => 'enfermeras_administrativas', 'is_core' => true, 'visibilidad' => 'publico'], $base_ranges),
+    'enfermeras_administrativas' => array_merge(['label' => 'Enfermeras Administrativas', 'fullLabel' => 'Enfermeras con funciones administrativas', 'abrev' => 'Enf. Admin.', 'tipo' => 'absoluto', 'pair' => 'enfermeras_administrativas', 'is_core' => true, 'visibilidad' => 'publico'], $base_ranges),
+    'tasa_escuelas'              => array_merge(['label' => 'Tasa Enfermeras Escuelas', 'fullLabel' => 'Tasa de enfermeras en escuelas de enfermería', 'abrev' => 'Tasa Enf. Escuelas', 'tipo' => 'tasa', 'pair' => 'enfermeras_escuelas', 'is_core' => true, 'visibilidad' => 'publico'], $base_ranges),
+    'enfermeras_escuelas'        => array_merge(['label' => 'Enfermeras Escuelas', 'fullLabel' => 'Enfermeras en escuelas de enfermería', 'abrev' => 'Enf. Escuelas', 'tipo' => 'absoluto', 'pair' => 'enfermeras_escuelas', 'is_core' => true, 'visibilidad' => 'publico'], $base_ranges),
+    'tasa_no_aplica'             => array_merge(['label' => 'Tasa Enfermeras Otros', 'fullLabel' => 'Tasa de enfermeras en otros establecimientos', 'abrev' => 'Tasa Enf. Otros', 'tipo' => 'tasa', 'pair' => 'enfermeras_no_aplica', 'is_core' => true, 'visibilidad' => 'publico'], $base_ranges),
+    'enfermeras_no_aplica'       => array_merge(['label' => 'Enfermeras Otros', 'fullLabel' => 'Enfermeras en otros establecimientos', 'abrev' => 'Enf. Otros', 'tipo' => 'absoluto', 'pair' => 'enfermeras_no_aplica', 'is_core' => true, 'visibilidad' => 'publico'], $base_ranges),
+    'tasa_no_asignado'           => array_merge(['label' => 'Tasa Enfermeras No Asignado', 'fullLabel' => 'Tasa de enfermeras con funciones no asignadas', 'abrev' => 'Tasa Enf. No Asignado', 'tipo' => 'tasa', 'pair' => 'enfermeras_no_asignado', 'is_core' => true, 'visibilidad' => 'publico'], $base_ranges),
+    'enfermeras_no_asignado'     => array_merge(['label' => 'Enfermeras No Asignado', 'fullLabel' => 'Enfermeras con funciones no asignadas', 'abrev' => 'Enf. No Asignado', 'tipo' => 'absoluto', 'pair' => 'enfermeras_no_asignado', 'is_core' => true, 'visibilidad' => 'publico'], $base_ranges),
+    'poblacion'                  => array_merge(['label' => 'Población', 'fullLabel' => 'Población total', 'abrev' => 'Población', 'tipo' => 'absoluto', 'pair' => 'poblacion', 'is_core' => true, 'visibilidad' => 'publico'], $base_ranges)
 ];
 
 $defaults_json = wp_json_encode($defaults);
@@ -36,6 +46,10 @@ if ( empty($metricas_json) ) {
     $metricas_json = wp_unslash($metricas_json);
 }
 ?>
+
+<button type="button" class="button button-primary siarhe-floating-save" id="btn-floating-save">
+    Guardar
+</button>
 
 <div class="card siarhe-upload-card" style="max-width: 100%; padding: 20px; margin-bottom: 20px;">
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
@@ -74,6 +88,10 @@ if ( empty($metricas_json) ) {
             </label>
         </div>
 
+        <div class="siarhe-pagination" style="border-top: none; padding: 0; background: transparent;">
+            <div class="siarhe-page-numbers" id="siarhe-pagination-controls-top"></div>
+        </div>
+
         <div class="siarhe-search-box">
             <span class="dashicons dashicons-search"></span>
             <input type="text" id="siarhe-search-metricas" placeholder="Buscar por clave, etiqueta o tipo...">
@@ -87,7 +105,7 @@ if ( empty($metricas_json) ) {
                 <th style="width: 25%;">Etiqueta Larga</th>
                 <th style="width: 15%;">Etiqueta Corta</th>
                 <th style="width: 10%;">Abrev.</th>
-                <th style="width: 10%;">Tipo</th>
+                <th style="width: 10%;">Tipo / Escala</th>
                 <th style="width: 15%;">Auditoría</th>
                 <th style="width: 10%;">Acciones</th>
             </tr>
@@ -97,15 +115,13 @@ if ( empty($metricas_json) ) {
     </table>
 
     <div class="siarhe-pagination">
-        <div id="siarhe-metricas-count" style="font-size: 13px; color: #64748b;">
-            </div>
-        <div class="siarhe-page-numbers" id="siarhe-pagination-controls">
-            </div>
+        <div id="siarhe-metricas-count" style="font-size: 13px; color: #64748b;"></div>
+        <div class="siarhe-page-numbers" id="siarhe-pagination-controls-bottom"></div>
     </div>
 </div>
 
 <div id="siarhe-edit-metric-modal" class="siarhe-modal-overlay">
-    <div class="siarhe-modal-content">
+    <div class="siarhe-modal-content" style="max-width: 750px;">
         <h2 style="margin-top:0; border-bottom: 1px solid #eee; padding-bottom: 15px;">
             <span class="dashicons dashicons-edit"></span> <span id="modal-metric-title">Editar Métrica</span>
         </h2>
@@ -131,14 +147,14 @@ if ( empty($metricas_json) ) {
                 <th><label>Etiqueta Larga</label></th>
                 <td>
                     <input type="text" id="modal-metric-full" class="regular-text" style="width:100%;" required placeholder="ej. Tasa de enfermeras quirúrgicas por mil hab.">
-                    <p class="description">Texto descriptivo para el selector del menú desplegable.</p>
                 </td>
             </tr>
+            
             <tr>
                 <th><label>Etiqueta Corta</label></th>
                 <td>
                     <input type="text" id="modal-metric-label" class="regular-text" required placeholder="ej. Tasa Quirúr.">
-                    <p class="description">Utilizada para las columnas de la tabla de datos y la leyenda visual.</p>
+                    <p class="description">Utilizada para las columnas de la tabla y la leyenda visual.</p>
                 </td>
             </tr>
             <tr>
@@ -149,32 +165,126 @@ if ( empty($metricas_json) ) {
                 </td>
             </tr>
             <tr>
-                <th><label>Visibilidad</label></th>
-                <td>
-                    <select id="modal-metric-visibilidad">
-                        <option value="publico">Público (Visible para todos)</option>
-                        <option value="registrados">Privado (Solo usuarios registrados)</option>
-                        <option value="oculto">Oculto (No mostrar en frontend)</option>
-                    </select>
-                    <p class="description" id="desc-visibilidad">Controla quién puede ver y seleccionar esta métrica.</p>
-                </td>
-            </tr>
-            <tr>
                 <th><label>Tipo de Valor</label></th>
                 <td>
                     <select id="modal-metric-tipo">
-                        <option value="tasa">Tasa (Representación visual en mapa / Formato decimal)</option>
-                        <option value="absoluto">Absoluto (Conteo numérico estándar)</option>
+                        <option value="tasa">Tasa (Decimal)</option>
+                        <option value="absoluto">Absoluto (Entero)</option>
                     </select>
+                </td>
+            </tr>
+            <tr>
+                <th><label>Visibilidad</label></th>
+                <td>
+                    <select id="modal-metric-visibilidad">
+                        <option value="publico">Público</option>
+                        <option value="registrados">Privado</option>
+                        <option value="oculto">Oculto</option>
+                    </select>
+                    <p class="description" id="desc-visibilidad" style="margin-top: 5px;">Controla quién puede ver y seleccionar esta métrica.</p>
                 </td>
             </tr>
             <tr>
                 <th><label>Clave Relacionada (Par)</label></th>
                 <td>
                     <input type="text" id="modal-metric-pair" class="regular-text" required placeholder="ej. enfermeras_quirurgicas">
-                    <p class="description">Vincula el valor de una tasa con su conteo absoluto para la visualización combinada en el Tooltip y la Tabla.</p>
                 </td>
             </tr>
+            
+            <tr style="border-top: 1px dashed #ccc;">
+                <th><label>Escala de Mapa por Defecto</label></th>
+                <td>
+                    <select id="modal-metric-scale-type" style="width: 100%;">
+                        <option value="cuartiles">Degradado por Colores (Cuartiles autocalculados)</option>
+                        <option value="rangos">Rangos (Personalizados)</option>
+                        <option value="monocromatico">Escala Monocromática</option>
+                    </select>
+                    <p class="description">Esta es la vista inicial que tomará el mapa al cargar esta métrica.</p>
+                </td>
+            </tr>
+
+            <tr>
+                <th><label>Opciones Avanzadas</label></th>
+                <td>
+                    <fieldset>
+                        <label style="display:block; margin-bottom:8px;">
+                            <input type="checkbox" id="modal-enable-custom-ranges"> Activar configuración de cortes de rango manuales
+                        </label>
+                        <label style="display:block;">
+                            <input type="checkbox" id="modal-enable-custom-colors"> Activar colores personalizados exclusivos para esta métrica
+                        </label>
+                    </fieldset>
+                </td>
+            </tr>
+            
+            <tr id="modal-metric-ranges-row" style="display: none;">
+                <th><label>Valores de Corte</label></th>
+                <td>
+                    <p class="description" style="margin-top:0; margin-bottom:10px;">
+                        Comodines autocalculables: <code>Vmin</code>, <code>Q1</code>, <code>Q2</code>, <code>Q3</code>, <code>Vmax</code> o ingresa valores numéricos fijos.
+                    </p>
+                    
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <span style="width:60px; font-weight:bold; font-size:11px; color:#2271b1;">Rango 1:</span>
+                            <span style="font-size:12px; color:#646970;">De</span>
+                            <input type="text" id="modal-r1-min" class="small-text" placeholder="Vmin" style="width:70px; text-align:center;">
+                            <span style="font-size:12px; color:#646970;">a</span>
+                            <select id="modal-r1-op"><option value="<">&lt;</option><option value="<=">&lt;=</option><option value="=">=</option></select>
+                            <input type="text" id="modal-r1-max" class="small-text" placeholder="Q1" style="width:70px; text-align:center;">
+                        </div>
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <span style="width:60px; font-weight:bold; font-size:11px; color:#2271b1;">Rango 2:</span>
+                            <span style="font-size:12px; color:#646970;">De</span>
+                            <input type="text" id="modal-r2-min" class="small-text" placeholder="Q1" style="width:70px; text-align:center;">
+                            <span style="font-size:12px; color:#646970;">a</span>
+                            <select id="modal-r2-op"><option value="<">&lt;</option><option value="<=">&lt;=</option><option value="=">=</option></select>
+                            <input type="text" id="modal-r2-max" class="small-text" placeholder="Q2" style="width:70px; text-align:center;">
+                        </div>
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <span style="width:60px; font-weight:bold; font-size:11px; color:#2271b1;">Rango 3:</span>
+                            <span style="font-size:12px; color:#646970;">De</span>
+                            <input type="text" id="modal-r3-min" class="small-text" placeholder="Q2" style="width:70px; text-align:center;">
+                            <span style="font-size:12px; color:#646970;">a</span>
+                            <select id="modal-r3-op"><option value="<">&lt;</option><option value="<=">&lt;=</option><option value="=">=</option></select>
+                            <input type="text" id="modal-r3-max" class="small-text" placeholder="Q3" style="width:70px; text-align:center;">
+                        </div>
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <span style="width:60px; font-weight:bold; font-size:11px; color:#2271b1;">Rango 4:</span>
+                            <span style="font-size:12px; color:#646970;">De</span>
+                            <input type="text" id="modal-r4-min" class="small-text" placeholder="Q3" style="width:70px; text-align:center;">
+                            <span style="font-size:12px; color:#646970;">a</span>
+                            <select id="modal-r4-op"><option value="<">&lt;</option><option value="<=">&lt;=</option><option value="=">=</option></select>
+                            <input type="text" id="modal-r4-max" class="small-text" placeholder="Vmax" style="width:70px; text-align:center;">
+                        </div>
+                    </div>
+                </td>
+            </tr>
+
+            <tr id="modal-metric-colors-row" style="display: none;">
+                <th><label>Colores de Nivel</label></th>
+                <td>
+                    <div style="display:flex; flex-direction:column; gap:12px;">
+                        <div style="display:flex; align-items:center; gap:10px;">
+                            <span style="width:60px; font-weight:bold; font-size:11px; color:#2271b1;">Rango 1:</span>
+                            <input type="text" id="modal-r1-color" class="siarhe-color-field-modal" value="">
+                        </div>
+                        <div style="display:flex; align-items:center; gap:10px;">
+                            <span style="width:60px; font-weight:bold; font-size:11px; color:#2271b1;">Rango 2:</span>
+                            <input type="text" id="modal-r2-color" class="siarhe-color-field-modal" value="">
+                        </div>
+                        <div style="display:flex; align-items:center; gap:10px;">
+                            <span style="width:60px; font-weight:bold; font-size:11px; color:#2271b1;">Rango 3:</span>
+                            <input type="text" id="modal-r3-color" class="siarhe-color-field-modal" value="">
+                        </div>
+                        <div style="display:flex; align-items:center; gap:10px;">
+                            <span style="width:60px; font-weight:bold; font-size:11px; color:#2271b1;">Rango 4:</span>
+                            <input type="text" id="modal-r4-color" class="siarhe-color-field-modal" value="">
+                        </div>
+                    </div>
+                </td>
+            </tr>
+
         </table>
         <div style="text-align:right; margin-top:20px; border-top: 1px solid #eee; padding-top: 15px;">
             <button type="button" class="button button-secondary" id="close-metric-modal">Cancelar</button>
@@ -185,6 +295,11 @@ if ( empty($metricas_json) ) {
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    
+    if (typeof jQuery !== 'undefined' && jQuery.fn.wpColorPicker) {
+        jQuery('.siarhe-color-field-modal').wpColorPicker();
+    }
+
     const inputJson = document.getElementById('siarhe_metricas_config');
     const defaultJson = document.getElementById('siarhe_default_metricas').value;
     const currentUser = document.getElementById('siarhe_current_user').value;
@@ -195,8 +310,53 @@ document.addEventListener('DOMContentLoaded', function() {
     
     const searchInput = document.getElementById('siarhe-search-metricas');
     const itemsPerPageSelect = document.getElementById('siarhe-items-per-page');
-    const paginationControls = document.getElementById('siarhe-pagination-controls');
+    const paginationControlsTop = document.getElementById('siarhe-pagination-controls-top');
+    const paginationControlsBottom = document.getElementById('siarhe-pagination-controls-bottom');
     const countDisplay = document.getElementById('siarhe-metricas-count');
+
+    const scaleSelect = document.getElementById('modal-metric-scale-type');
+    
+    const customRangesCb = document.getElementById('modal-enable-custom-ranges');
+    const customColorsCb = document.getElementById('modal-enable-custom-colors');
+    const rangesRow = document.getElementById('modal-metric-ranges-row');
+    const colorsRow = document.getElementById('modal-metric-colors-row');
+
+    // 🌟 Lógica blindada para el Botón Flotante
+    const btnFloatingSave = document.getElementById('btn-floating-save');
+    const originalSubmitBtn = document.querySelector('input[type="submit"]#submit');
+
+    if(btnFloatingSave && originalSubmitBtn) {
+        btnFloatingSave.addEventListener('click', () => {
+            // Quitamos el bloqueo si existiera
+            originalSubmitBtn.removeAttribute('disabled');
+            originalSubmitBtn.classList.remove('disabled');
+            if (typeof jQuery !== 'undefined') {
+                jQuery(originalSubmitBtn).prop('disabled', false).removeClass('disabled');
+            }
+            
+            const form = document.querySelector('form[action="options.php"]');
+            if (form) {
+                // Inyectamos un input invisible para imitar el clic exacto en el botón nativo de WP
+                const hiddenSubmit = document.createElement('input');
+                hiddenSubmit.type = 'hidden';
+                hiddenSubmit.name = originalSubmitBtn.name || 'submit';
+                hiddenSubmit.value = originalSubmitBtn.value || 'Guardar cambios';
+                form.appendChild(hiddenSubmit);
+                
+                HTMLFormElement.prototype.submit.call(form);
+            } else {
+                originalSubmitBtn.click();
+            }
+        });
+    }
+
+    customRangesCb.addEventListener('change', function() {
+        rangesRow.style.display = this.checked ? 'table-row' : 'none';
+    });
+
+    customColorsCb.addEventListener('change', function() {
+        colorsRow.style.display = this.checked ? 'table-row' : 'none';
+    });
 
     const lockedVisibilityKeys = ['tasa_total', 'enfermeras_total', 'poblacion'];
 
@@ -206,25 +366,6 @@ document.addEventListener('DOMContentLoaded', function() {
     let currentPage = 1;
     let itemsPerPage = 25;
     let filteredKeys = [];
-
-    function formatDate(dateStr) {
-        if (!dateStr) return '—';
-        const d = new Date(dateStr.replace(' ', 'T')); 
-        if (isNaN(d.getTime())) return dateStr;
-        
-        const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-        const dia = d.getDate();
-        const mes = meses[d.getMonth()];
-        const anio = d.getFullYear();
-        
-        let horas = d.getHours();
-        let minutos = d.getMinutes().toString().padStart(2, '0');
-        let ampm = horas >= 12 ? 'p.m.' : 'a.m.';
-        horas = horas % 12;
-        horas = horas ? horas : 12; 
-
-        return `${dia} ${mes} ${anio}, ${horas}:${minutos} ${ampm}`;
-    }
 
     function applySearchFilter() {
         const term = searchInput.value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -279,6 +420,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 const badgeLabel = item.tipo === 'tasa' ? 'Tasa' : 'Absoluto';
                 const coreBadge = isCore ? '<span class="siarhe-badge brand" style="margin-left:5px;"><span class="dashicons dashicons-lock" style="font-size:12px;width:12px;height:12px;margin-top:2px;"></span> Nativa</span>' : '';
                 
+                let scaleBadge = '';
+                if (item.scale_type === 'rangos') scaleBadge = '<br><span style="font-size:10px; color:#b45309;">(Rangos)</span>';
+                if (item.scale_type === 'monocromatico') scaleBadge = '<br><span style="font-size:10px; color:#0369a1;">(Mono)</span>';
+                if (!item.scale_type || item.scale_type === 'cuartiles') scaleBadge = '<br><span style="font-size:10px; color:#8c8f94;">(Cuartiles)</span>';
+
                 const autorOriginal = isCore ? 'Sistema' : (item.created_by || item.last_edited_by || 'Desconocido');
                 const fechaOriginal = isCore ? 'Integrado en el código' : (item.created_at || item.last_edited_at || '');
                 
@@ -286,7 +432,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     <div style="margin-bottom: 8px; line-height: 1.3;">
                         <span style="font-size:10px; font-weight:bold; color:#94a3b8; text-transform:uppercase;">Creado por:</span><br>
                         <span style="font-size:12px; color:#0f172a; font-weight:500;">${autorOriginal}</span><br>
-                        <span style="color:#64748b; font-size:11px;">${formatDate(fechaOriginal)}</span>
+                        <span style="color:#64748b; font-size:11px;">${window.SiarheAdmin.formatDate(fechaOriginal)}</span>
                     </div>
                 `;
 
@@ -295,7 +441,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         <div style="line-height: 1.3; border-top: 1px dashed #e2e8f0; padding-top: 6px;">
                             <span style="font-size:10px; font-weight:bold; color:#0ea5e9; text-transform:uppercase;">Última edición:</span><br>
                             <span style="font-size:12px; color:#0f172a; font-weight:500;">${item.last_edited_by}</span><br>
-                            <span style="color:#64748b; font-size:11px;">${formatDate(item.last_edited_at)}</span>
+                            <span style="color:#64748b; font-size:11px;">${window.SiarheAdmin.formatDate(item.last_edited_at)}</span>
                         </div>
                     `;
                 }
@@ -326,8 +472,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     <td data-label="Abrev.">
                         <span style="background:#f0f0f1; padding:2px 5px; border-radius:3px; font-size:11px;">${abrev}</span>
                     </td>
-                    <td data-label="Tipo">
+                    <td data-label="Tipo / Escala">
                         <span class="siarhe-badge ${badgeType}">${badgeLabel}</span>
+                        ${scaleBadge}
                     </td>
                     <td data-label="Auditoría">
                         ${auditHtml}
@@ -348,10 +495,62 @@ document.addEventListener('DOMContentLoaded', function() {
         attachEvents();
     }
 
+    function generatePaginationHTML(totalPages) {
+        let html = '';
+        if (totalPages <= 1) return html;
+
+        let startPage = Math.max(1, currentPage - 2);
+        let endPage = Math.min(totalPages, currentPage + 2);
+
+        if (currentPage <= 2) endPage = Math.min(totalPages, 5);
+        if (currentPage >= totalPages - 1) startPage = Math.max(1, totalPages - 4);
+
+        html += `<a href="#" class="siarhe-page-btn ${currentPage === 1 ? 'disabled' : ''}" data-page="prev">« Ant</a>`;
+
+        if (startPage > 1) {
+            html += `<a href="#" class="siarhe-page-btn" data-page="1">1</a>`;
+            if (startPage > 2) html += `<span style="color:#8c8f94;">...</span>`;
+        }
+
+        for (let i = startPage; i <= endPage; i++) {
+            html += `<a href="#" class="siarhe-page-btn ${i === currentPage ? 'active' : ''}" data-page="${i}">${i}</a>`;
+        }
+
+        if (endPage < totalPages) {
+            if (endPage < totalPages - 1) html += `<span style="color:#8c8f94;">...</span>`;
+            html += `<a href="#" class="siarhe-page-btn" data-page="${totalPages}">${totalPages}</a>`;
+        }
+
+        html += `<a href="#" class="siarhe-page-btn ${currentPage === totalPages ? 'disabled' : ''}" data-page="next">Sig »</a>`;
+        
+        return html;
+    }
+
+    function handlePaginationClick(e) {
+        if (!e.target.classList.contains('siarhe-page-btn')) return;
+        e.preventDefault();
+        
+        if (e.target.classList.contains('disabled')) return;
+
+        const pageTarget = e.target.getAttribute('data-page');
+        let totalPages = Math.ceil(filteredKeys.length / itemsPerPage);
+
+        if (pageTarget === 'prev' && currentPage > 1) {
+            currentPage--;
+        } else if (pageTarget === 'next' && currentPage < totalPages) {
+            currentPage++;
+        } else if (!isNaN(parseInt(pageTarget))) {
+            currentPage = parseInt(pageTarget);
+        }
+
+        renderTable();
+    }
+
     function updatePaginationUI(totalItems, currentItemsCount, totalPages) {
         if (totalItems === 0) {
             countDisplay.innerHTML = 'No hay registros para mostrar.';
-            paginationControls.innerHTML = '';
+            paginationControlsTop.innerHTML = '';
+            paginationControlsBottom.innerHTML = '';
             return;
         }
 
@@ -365,57 +564,16 @@ document.addEventListener('DOMContentLoaded', function() {
 
         countDisplay.innerHTML = `Mostrando del <strong>${startRange}</strong> al <strong>${endRange}</strong> de <strong>${totalItems}</strong> registros`;
 
-        paginationControls.innerHTML = '';
-        if (totalPages <= 1) return;
+        const phtml = generatePaginationHTML(totalPages);
+        paginationControlsTop.innerHTML = phtml;
+        paginationControlsBottom.innerHTML = phtml;
 
-        const btnPrev = document.createElement('a');
-        btnPrev.className = `siarhe-page-btn ${currentPage === 1 ? 'disabled' : ''}`;
-        btnPrev.innerHTML = '« Ant';
-        btnPrev.addEventListener('click', (e) => { e.preventDefault(); if(currentPage > 1) { currentPage--; renderTable(); } });
-        paginationControls.appendChild(btnPrev);
-
-        let startPage = Math.max(1, currentPage - 2);
-        let endPage = Math.min(totalPages, currentPage + 2);
-
-        if (currentPage <= 2) endPage = Math.min(totalPages, 5);
-        if (currentPage >= totalPages - 1) startPage = Math.max(1, totalPages - 4);
-
-        if (startPage > 1) {
-            const btnFirst = document.createElement('a');
-            btnFirst.className = 'siarhe-page-btn'; btnFirst.innerHTML = '1';
-            btnFirst.addEventListener('click', (e) => { e.preventDefault(); currentPage = 1; renderTable(); });
-            paginationControls.appendChild(btnFirst);
-            if (startPage > 2) paginationControls.insertAdjacentHTML('beforeend', '<span style="color:#8c8f94;">...</span>');
-        }
-
-        for (let i = startPage; i <= endPage; i++) {
-            const btnP = document.createElement('a');
-            btnP.className = `siarhe-page-btn ${i === currentPage ? 'active' : ''}`;
-            btnP.innerHTML = i;
-            btnP.addEventListener('click', (e) => { e.preventDefault(); currentPage = i; renderTable(); });
-            paginationControls.appendChild(btnP);
-        }
-
-        if (endPage < totalPages) {
-            if (endPage < totalPages - 1) paginationControls.insertAdjacentHTML('beforeend', '<span style="color:#8c8f94;">...</span>');
-            const btnLast = document.createElement('a');
-            btnLast.className = 'siarhe-page-btn'; btnLast.innerHTML = totalPages;
-            btnLast.addEventListener('click', (e) => { e.preventDefault(); currentPage = totalPages; renderTable(); });
-            paginationControls.appendChild(btnLast);
-        }
-
-        const btnNext = document.createElement('a');
-        btnNext.className = `siarhe-page-btn ${currentPage === totalPages ? 'disabled' : ''}`;
-        btnNext.innerHTML = 'Sig »';
-        btnNext.addEventListener('click', (e) => { e.preventDefault(); if(currentPage < totalPages) { currentPage++; renderTable(); } });
-        paginationControls.appendChild(btnNext);
+        paginationControlsTop.querySelectorAll('a').forEach(a => a.addEventListener('click', handlePaginationClick));
+        paginationControlsBottom.querySelectorAll('a').forEach(a => a.addEventListener('click', handlePaginationClick));
     }
 
     function attachEvents() {
-        document.querySelectorAll('#siarhe-metricas-table tbody tr').forEach(row => {
-            row.removeEventListener('click', handleRowClick);
-            row.addEventListener('click', handleRowClick);
-        });
+        if(window.SiarheAdmin) window.SiarheAdmin.initMobileTables();
 
         document.querySelectorAll('.btn-delete-metrica').forEach(btn => {
             btn.addEventListener('click', function(e) {
@@ -424,7 +582,18 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (confirm(`¿Proceder con la eliminación de la métrica "${key}"? Esta acción no afectará el archivo CSV pero ocultará la información en el mapa.`)) {
                     delete metricasObj[key];
                     updateHiddenInput();
+                    // 🌟 Refiltrar todo desde cero para que el DOM se olvide de la llave eliminada
                     applySearchFilter(); 
+                    
+                    if (window.SiarheAdmin && window.SiarheAdmin.showFloatingSaveBtn) {
+                        window.SiarheAdmin.showFloatingSaveBtn();
+                    }
+                    
+                    // 🌟 Mostrar aviso visual si no existe al borrar
+                    if (!document.getElementById('siarhe-save-notice')) {
+                        const headerEnd = document.querySelector('.wp-header-end');
+                        if (headerEnd) headerEnd.insertAdjacentHTML('afterend', '<div id="siarhe-save-notice" class="notice notice-warning"><p>⚠️ <strong>Atención:</strong> Existen cambios pendientes en la memoria temporal. Es necesario hacer clic en <strong>"Guardar Configuración"</strong> para aplicarlos al sistema.</p></div>');
+                    }
                 }
             });
         });
@@ -437,15 +606,20 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    function handleRowClick(e) {
-        if (window.innerWidth > 767) return;
-        if (e.target.closest('button') || e.target.closest('a') || e.target.closest('input')) return;
-        this.classList.toggle('is-open');
-    }
-
     function openModal(key = null) {
         const isNew = key === null;
-        const item = isNew ? { label: '', fullLabel: '', abrev: '', tipo: 'absoluto', pair: '', visibilidad: 'publico', is_core: false, created_by: currentUser, created_at: currentTime } : metricasObj[key];
+        
+        const baseItem = { 
+            label: '', fullLabel: '', abrev: '', tipo: 'absoluto', pair: '', visibilidad: 'publico', is_core: false, 
+            created_by: currentUser, created_at: currentTime,
+            scale_type: 'cuartiles', custom_ranges: false, custom_colors: false,
+            r1_min: 'Vmin', r1_op: '<', r1_max: 'Q1', r1_color: '',
+            r2_min: 'Q1',   r2_op: '<', r2_max: 'Q2', r2_color: '',
+            r3_min: 'Q2',   r3_op: '<', r3_max: 'Q3', r3_color: '',
+            r4_min: 'Q3',   r4_op: '<=', r4_max: 'Vmax', r4_color: ''
+        };
+
+        const item = isNew ? baseItem : Object.assign({}, baseItem, metricasObj[key]);
 
         document.getElementById('modal-metric-title').textContent = isNew ? 'Añadir Nueva Métrica' : 'Editar Propiedades';
         document.getElementById('modal-metric-original-key').value = isNew ? '' : key;
@@ -469,32 +643,44 @@ document.addEventListener('DOMContentLoaded', function() {
         pairInput.value = item.pair;
         visInput.value = item.visibilidad || 'publico';
 
+        scaleSelect.value = item.scale_type || 'cuartiles';
+
+        customRangesCb.checked = item.custom_ranges === true;
+        customColorsCb.checked = item.custom_colors === true;
+        customRangesCb.dispatchEvent(new Event('change'));
+        customColorsCb.dispatchEvent(new Event('change'));
+
+        const c1 = item.r1_color || ''; const c2 = item.r2_color || ''; const c3 = item.r3_color || ''; const c4 = item.r4_color || '';
+        
+        document.getElementById('modal-r1-min').value = item.r1_min; document.getElementById('modal-r1-op').value = item.r1_op; document.getElementById('modal-r1-max').value = item.r1_max;
+        document.getElementById('modal-r2-min').value = item.r2_min; document.getElementById('modal-r2-op').value = item.r2_op; document.getElementById('modal-r2-max').value = item.r2_max;
+        document.getElementById('modal-r3-min').value = item.r3_min; document.getElementById('modal-r3-op').value = item.r3_op; document.getElementById('modal-r3-max').value = item.r3_max;
+        document.getElementById('modal-r4-min').value = item.r4_min; document.getElementById('modal-r4-op').value = item.r4_op || '<='; document.getElementById('modal-r4-max').value = item.r4_max;
+
+        if (typeof jQuery !== 'undefined' && jQuery.fn.wpColorPicker) {
+            jQuery('#modal-r1-color').wpColorPicker('color', c1);
+            jQuery('#modal-r2-color').wpColorPicker('color', c2);
+            jQuery('#modal-r3-color').wpColorPicker('color', c3);
+            jQuery('#modal-r4-color').wpColorPicker('color', c4);
+        }
+
         if (item.is_core) {
-            keyInput.readOnly = true;
-            keyInput.style.background = '#f0f0f1';
-            pairInput.readOnly = true;
-            pairInput.style.background = '#f0f0f1';
-            typeInput.disabled = true;
-            typeInput.style.background = '#f0f0f1';
+            keyInput.readOnly = true; keyInput.style.background = '#f0f0f1';
+            pairInput.readOnly = true; pairInput.style.background = '#f0f0f1';
+            typeInput.disabled = true; typeInput.style.background = '#f0f0f1';
             notice.style.display = 'block';
         } else {
-            keyInput.readOnly = false;
-            keyInput.style.background = '#fff';
-            pairInput.readOnly = false;
-            pairInput.style.background = '#fff';
-            typeInput.disabled = false;
-            typeInput.style.background = '#fff';
+            keyInput.readOnly = false; keyInput.style.background = '#fff';
+            pairInput.readOnly = false; pairInput.style.background = '#fff';
+            typeInput.disabled = false; typeInput.style.background = '#fff';
             notice.style.display = 'none';
         }
 
         if (!isNew && lockedVisibilityKeys.includes(key)) {
-            visInput.value = 'publico';
-            visInput.disabled = true;
-            visInput.style.background = '#f0f0f1';
+            visInput.value = 'publico'; visInput.disabled = true; visInput.style.background = '#f0f0f1';
             descVis.innerHTML = '<span style="color:#d63638;">🔒 La visibilidad de esta métrica crítica no puede ser alterada.</span>';
         } else {
-            visInput.disabled = false;
-            visInput.style.background = '#fff';
+            visInput.disabled = false; visInput.style.background = '#fff';
             descVis.innerHTML = 'Controla quién puede ver y seleccionar esta métrica.';
         }
 
@@ -508,7 +694,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
     document.getElementById('save-metric-btn').addEventListener('click', () => {
         const originalKey = document.getElementById('modal-metric-original-key').value;
-        const newKey = document.getElementById('modal-metric-key').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
+        // 🌟 CORRECCIÓN: Permite letras mayúsculas (a-zA-Z)
+        const newKey = document.getElementById('modal-metric-key').value.trim().replace(/[^a-zA-Z0-9_]/g, '_');
         const newTipo = document.getElementById('modal-metric-tipo').value;
         const newPair = document.getElementById('modal-metric-pair').value.trim();
         const isCore = document.getElementById('modal-metric-is-core').value === '1';
@@ -546,6 +733,11 @@ document.addEventListener('DOMContentLoaded', function() {
         const originalCreator = document.getElementById('modal-metric-created-by').value;
         const originalCreatedAt = document.getElementById('modal-metric-created-at').value;
 
+        let v_r1_min = document.getElementById('modal-r1-min').value.trim();
+        let v_r4_max = document.getElementById('modal-r4-max').value.trim();
+        if (v_r1_min === '') v_r1_min = 'Vmin';
+        if (v_r4_max === '') v_r4_max = 'Vmax';
+
         metricasObj[newKey] = {
             label: document.getElementById('modal-metric-label').value.trim(),
             fullLabel: document.getElementById('modal-metric-full').value.trim(),
@@ -557,23 +749,28 @@ document.addEventListener('DOMContentLoaded', function() {
             created_by: originalCreator,
             created_at: originalCreatedAt,
             last_edited_by: currentUser,
-            last_edited_at: currentTime
+            last_edited_at: currentTime,
+            scale_type: scaleSelect.value,
+            custom_ranges: customRangesCb.checked,
+            custom_colors: customColorsCb.checked,
+            r1_color: document.getElementById('modal-r1-color').value.trim(), r1_min: v_r1_min, r1_op: document.getElementById('modal-r1-op').value, r1_max: document.getElementById('modal-r1-max').value.trim(),
+            r2_color: document.getElementById('modal-r2-color').value.trim(), r2_min: document.getElementById('modal-r2-min').value.trim(), r2_op: document.getElementById('modal-r2-op').value, r2_max: document.getElementById('modal-r2-max').value.trim(),
+            r3_color: document.getElementById('modal-r3-color').value.trim(), r3_min: document.getElementById('modal-r3-min').value.trim(), r3_op: document.getElementById('modal-r3-op').value, r3_max: document.getElementById('modal-r3-max').value.trim(),
+            r4_color: document.getElementById('modal-r4-color').value.trim(), r4_min: document.getElementById('modal-r4-min').value.trim(), r4_op: document.getElementById('modal-r4-op').value, r4_max: v_r4_max
         };
 
         updateHiddenInput();
-        applySearchFilter();
+        applySearchFilter(); 
+        
         modal.style.display = 'none';
         
-        const btnSubmit = document.querySelector('input[type="submit"]#submit');
-        if (btnSubmit) {
-            btnSubmit.style.boxShadow = '0 0 0 4px rgba(0, 115, 170, 0.4)';
-            btnSubmit.style.transform = 'scale(1.05)';
-            btnSubmit.style.transition = 'all 0.3s ease';
-            setTimeout(() => { btnSubmit.style.transform = 'scale(1)'; }, 300);
+        if (window.SiarheAdmin && window.SiarheAdmin.showFloatingSaveBtn) {
+            window.SiarheAdmin.showFloatingSaveBtn();
         }
         
         if (!document.getElementById('siarhe-save-notice')) {
-            document.querySelector('.wp-header-end').insertAdjacentHTML('afterend', '<div id="siarhe-save-notice" class="notice notice-warning"><p>⚠️ <strong>Atención:</strong> Existen cambios pendientes en la memoria temporal. Es necesario hacer clic en <strong>"Guardar Configuración"</strong> para aplicarlos al sistema.</p></div>');
+            const headerEnd = document.querySelector('.wp-header-end');
+            if (headerEnd) headerEnd.insertAdjacentHTML('afterend', '<div id="siarhe-save-notice" class="notice notice-warning"><p>⚠️ <strong>Atención:</strong> Existen cambios pendientes en la memoria temporal. Es necesario hacer clic en <strong>"Guardar Configuración"</strong> para aplicarlos al sistema.</p></div>');
         }
     });
 
@@ -591,10 +788,11 @@ document.addEventListener('DOMContentLoaded', function() {
     function updateHiddenInput() {
         inputJson.value = JSON.stringify(metricasObj);
         inputJson.dispatchEvent(new Event('change', { bubbles: true }));
-        const btnSubmit = document.querySelector('input[type="submit"]#submit');
-        if (btnSubmit) {
-            btnSubmit.removeAttribute('disabled');
-            btnSubmit.classList.remove('disabled');
+        
+        // 🌟 WP DIRTY FIX: Forzamos el formulario a reconocer el cambio
+        if (typeof jQuery !== 'undefined') {
+            jQuery('#submit').prop('disabled', false).removeClass('disabled');
+            jQuery('form[action="options.php"]').trigger('change'); 
         }
     }
 
