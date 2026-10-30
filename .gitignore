@@ -30,3 +30,6 @@ build.ps1
 builds/
 estructura.bat
 estructura.txt
+
+# Archivos privados (no se suben al repositorio)
+gitignore/
