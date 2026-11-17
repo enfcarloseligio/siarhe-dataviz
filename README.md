@@ -2,7 +2,7 @@
 
 Plugin de WordPress para visualizar datos de recursos humanos en enfermería de México (SIARHE): **mapas coropléticos y tablas interactivas** (D3.js) con marcadores de establecimientos, administración de los archivos de datos y herramientas de validación.
 
-> **Estado:** versión `1.0.0` — la parte estática del frontend está terminada. Siguen la carga de bases grandes a SQL (`2.0.0`) y el mapa interactivo dinámico (`3.0.0`). Ver [hitos de versión](docs/versiones-y-publicacion.md).
+> **Estado:** versión `1.21.0` — la parte estática del frontend está terminada desde la `1.0.0`. Siguen la carga de bases grandes a SQL (`2.0.0`) y el mapa interactivo dinámico (`3.0.0`). Ver [hitos de versión](docs/versiones-y-publicacion.md).
 
 ## Qué hace hoy
 

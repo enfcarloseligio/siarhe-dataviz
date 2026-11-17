@@ -2,6 +2,16 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Los números de versión siguen los hitos descritos en [docs/versiones-y-publicacion.md](docs/versiones-y-publicacion.md).
 
+> **Numeración (05-dic-2026):** las versiones pasaron de cuatro a tres números quitando el primer cero: `0.1.x.y` → `1.x.y` y `0.0.x.y` → `0.x.y` (la `0.1.21.0` es la `1.21.0`). La historia de Git se reorganizó en un commit por versión, cada uno con su etiqueta `vX.Y.Z`; la 1.10.0 viaja en el mismo commit que la 1.11.0.
+
+## [1.21.0] - 2026-11-16
+
+Pantalla completa vertical y vista de un estado como en RHEMX (pedido del dueño, con capturas de los dos en el celular).
+- **El mapa se reencuadra al cambiar el tamaño del contenedor** (`reencuadra` de RHEMX): en pantalla completa con el celular en vertical la República o el estado usan todo el ancho y el alto debajo de la leyenda, en vez de quedarse en el marco de 16:9 al centro. Al girar el teléfono o salir de la pantalla completa vuelve solo al encuadre que corresponde. En el mapa normal (siempre 16:9) el encuadre es el mismo de antes.
+- Solo se reencuadra si el visitante no ha movido el mapa (rueda, arrastre, botones + y −, buscador); «Ajustar el mapa» y «Restablecer» vuelven a la vista de arranque del tamaño actual y reactivan el reencuadre. Los límites del zoom se recalculan con cada encuadre (`fijaZoomBase`).
+- La zona del mapa en vertical se mide con el alto real de la leyenda de colores y deja libre el de la leyenda de marcadores (antes, un alto fijo).
+- **Página de un estado**: los demás estados en gris como contexto y el contorno del estado en oscuro (`dibujaContexto` y `dibujaContorno` de RHEMX). Usa el mapa de entidades de la República cargado en Archivos Estáticos, del mismo marco geoestadístico; sin él, el estado se ve como antes.
+
 ## [1.20.0] - 2026-11-16
 
 Comparación de dos años, port de la de RHEMX (`geoespacial.js`, sección 3b), y el año siempre a la vista (pedido del dueño).
@@ -386,27 +396,27 @@ Cierre de la parte estática del frontend.
 - **Plantillas CSV y diccionario de variables** descargables (bases estáticas y marcadores), con un catálogo único de columnas. `tasa_total` y `enfermeras_total` son obligatorias; los marcadores exigen `CVE_ENT`, `ENTIDAD`, `CVE_MUN`, `MUNICIPIO`, `CVE_LOC` y `LOCALIDAD`.
 - Descripciones de las métricas nativas corregidas.
 
-## [0.15] – [0.12] - 2026-10-31
+## [0.15.2] – [0.12.0] - 2026-10-31
 
-- **0.15.x** Copias de lectura comprimibles, Web Worker de CSV y zoom de marcadores visibles (primeras versiones).
+- **0.15.0 – 0.15.2** Copias de lectura comprimibles, Web Worker de CSV y zoom de marcadores visibles (primeras versiones).
 - **0.14.0** Botón Personalizar, botones configurables, tabla plegable, tooltips con formato y sin salirse del mapa; `.htaccess` con tipos MIME en `siarhe-data/`.
 - **0.13.0 – 0.13.5** Historial de versiones con filtro por tipo, buscador y paginación; motor de tablas compartido; columnas ordenables en todas las tablas; borde superior y espaciado unificados en las tarjetas; título y ayuda en todas las tablas; limpieza de estilos en línea; plantillas y diccionario de variables; validación de marcadores. La pestaña *Servicio Social* pasa a **Carreras**.
 - **0.12.0** Copias de seguridad configurables (0–5, compresión `.gz`), historial con restaurar y eliminar, espacio usado y salud en el Dashboard.
 
-## [0.11] – [0.9] - 2026-10-31
+## [0.11.0] – [0.9.0] - 2026-10-31
 
 - **0.11.0** Carga de archivos con arrastrar y soltar, vista previa y barra de progreso.
 - **0.10.0** Plantilla única de carga para Geolocalización, Localidades y Bases Estáticas.
 - **0.9.0** Rediseño del panel: sistema de diseño, Dashboard real, ayudas `?`, modales y avisos, validación previa de archivos, botón *Subir*.
 
-## [0.8] – [0.6] - 2026-10-30
+## [0.8.1] – [0.6.0] - 2026-10-30
 
 - **0.8.1** Margen único a los bordes para leyendas, controles y paneles; el botón de medir solo aparece con marcadores de posición activos.
 - **0.8.0** Medición de distancias entre marcadores de posición (ruta encadenada y desde un centro, descarga CSV).
 - **0.7.0** *Personalizar* (Tema Admin y Mapa & Colores) y marcadores *Spike* con degradado de color.
 - **0.6.0** D3 y Select2 con CDN primero y respaldo local.
 
-## [0.5.x] - 2026-10-29 / 30
+## [0.5.51] – [0.5.45] - 2026-10-29 / 30
 
 - **0.5.51** Un único origen para el catálogo de entidades, valores por defecto y variables CSS.
 - **0.5.50** Accesibilidad, validación de cargas, enlace compartible, leyendas legibles y botón *Restablecer*.
@@ -416,6 +426,11 @@ Cierre de la parte estática del frontend.
 - **0.5.46** Escape de salida (XSS en JavaScript desde CSV/GeoJSON, `esc_*` en el panel y en el CSS dinámico).
 - **0.5.45** Seguridad del panel: capacidades, nonces y validación de subidas.
 
-## [0.5.x] - marzo-abril 2026 y antes
+## [0.5.43] – [0.1.8] - febrero a abril de 2026
 
-Desarrollo inicial (16-feb-2026): estructura del plugin, carga de GeoJSON y CSV, mapas coropléticos con D3, configuración de rangos, ajustes del panel y del mapa en móvil, pantalla completa y *cache busting* (0.5.2 – 0.5.42).
+Desarrollo inicial, un commit por serie:
+- **0.5.43** (14-mar a 22-abr) Configuración de rangos, UX/UI del panel y del mapa en el móvil, botones de marcadores y métricas, *cache busting* y pantalla completa.
+- **0.4.99** (5 al 13-mar) Bases estáticas modulares, tooltips y marcadores personalizables, etiquetas larga, corta y abreviatura, espectros de color, controles de localidades, UX/UI del panel y del móvil, auditoría de seguridad y buscador en los ajustes.
+- **0.3.45** (24-feb al 5-mar) Marcadores (configuración, visualización y establecimientos por niveles), enlaces por página o categoría, descarga del mapa y de Excel, pantalla completa, botones del mapa en el móvil y shortcodes de la República y de las entidades.
+- **0.2.36** (17 al 24-feb) Shortcodes, primer render del mapa con colores personalizables, tabla de datos dinámicos, subida de datos homologada, mapa GeoJSON, bases estáticas y marcadores.
+- **0.1.8** (16 y 17-feb) Estructura inicial del plugin, carga de GeoJSON y tema de color de las tablas.
